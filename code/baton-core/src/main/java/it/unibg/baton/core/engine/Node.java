@@ -6,17 +6,14 @@ import it.unibg.baton.core.block.Block;
 import it.unibg.baton.core.block.ValidationException;
 
 class Node {
-	private static int nodeCounter = 0;
-	
 	private final int id;
 	private final Block block;
 	private final Mapper mapper;
 	
-	public Node(Block block) {
+	public Node(int id, Block block) {
 		this.block = block;
-		this.id = nodeCounter;
+		this.id = id;
 		this.mapper = new Mapper();
-		Node.nodeCounter++;
 	}
 	
 	public Mapper getMapper() {
