@@ -14,4 +14,10 @@ public class ConnectionException extends Exception {
 			"Failed to set constant value for the input field: " + key + " of the node: " + in + ": the key doesn't exists"
 		);
 	}
+
+	public ConnectionException(Node activator, String exitName, Node in) {
+		super(
+			"Failed to connect the exit: " + exitName + " of the activator: " + activator + " to the node: " + in + ": the node is already activated by this activator"
+		);
+	}
 }

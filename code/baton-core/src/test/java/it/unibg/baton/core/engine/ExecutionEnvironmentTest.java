@@ -1,7 +1,9 @@
 package it.unibg.baton.core.engine;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.util.Map;
@@ -46,5 +48,53 @@ class ExecutionEnvironmentTest {
 
 		assertThrows(NodeNotFoundException.class,
 				() -> wf.setConstant(42, "number1", BigDecimal.ONE));
+	}
+
+	@Test
+	void duplicateActivatorThrows() throws ConnectionException {
+		Workflow wf = new Workflow("duplicate-activator");
+		int activator = wf.addNode(new OperationalBlock());
+		int target = wf.addNode(new OperationalBlock());
+
+		wf.setActivator(activator, "true", target);
+
+		ConnectionException e = assertThrows(ConnectionException.class,
+				() -> wf.setActivator(activator, "false", target));
+		assertTrue(e.getMessage().contains("already activated"));
+	}
+
+	@Test
+	void activatorRunsOnlyMatchingExit() throws ConnectionException, ValidationException {
+		Workflow wf = new Workflow("activators");
+
+		int activator = wf.addNode(new OperationalBlock());
+		wf.setConstant(activator, "operation", "add");
+		wf.setConstant(activator, "number1", new BigDecimal(1));
+		wf.setConstant(activator, "number2", new BigDecimal(1));
+
+		// activator exposes "result": runs
+		int active = wf.addNode(new OperationalBlock());
+		wf.setConstant(active, "operation", "add");
+		wf.setConstant(active, "number1", new BigDecimal(2));
+		wf.setConstant(active, "number2", new BigDecimal(3));
+		wf.setActivator(activator, "result", active);
+
+		// activator does not expose "missing": skipped
+		int inactive = wf.addNode(new OperationalBlock());
+		wf.setConstant(inactive, "operation", "add");
+		wf.setConstant(inactive, "number1", new BigDecimal(2));
+		wf.setConstant(inactive, "number2", new BigDecimal(3));
+		wf.setActivator(activator, "missing", inactive);
+
+		// depends on a skipped node: skipped too
+		int downstream = wf.addNode(new OperationalBlock());
+		wf.setConstant(downstream, "operation", "add");
+		wf.connect(inactive, "result", downstream, "number1");
+		wf.setConstant(downstream, "number2", new BigDecimal(10));
+
+		Map<Integer, Map<String, Object>> out = wf.exec();
+		assertEquals(new BigDecimal("5"), out.get(active).get("result"));
+		assertFalse(out.containsKey(inactive));
+		assertFalse(out.containsKey(downstream));
 	}
 }

@@ -12,10 +12,12 @@ class ExecutionEnvironment {
 	private final Set<Node> nodes;
 
 	private final Map<Integer, Map<String, Object>> outputs;
+	private final Set<Integer> skipped;
 
 	public ExecutionEnvironment(Set<Node> nodes) {
 		this.nodes = new HashSet<Node>(nodes);
 		this.outputs = new HashMap<Integer, Map<String, Object>>();
+		this.skipped = new HashSet<Integer>();
 	}
 
 	public void exec() throws ValidationException {
@@ -29,7 +31,11 @@ class ExecutionEnvironment {
 					continue;
 				}
 
-				outputs.put(n.getId(), n.run(resolveInputs(n)));
+				if (isActive(n)) {
+					outputs.put(n.getId(), n.run(resolveInputs(n)));
+				} else {
+					skipped.add(n.getId());
+				}
 				it.remove();
 				progress = true;
 			}
@@ -40,8 +46,29 @@ class ExecutionEnvironment {
 		}
 	}
 
+	private boolean isResolved(int id) {
+		return outputs.containsKey(id) || skipped.contains(id);
+	}
+
 	private boolean isReady(Node n) {
-		return outputs.keySet().containsAll(n.getMapper().getInputs().keySet());
+		return n.getMapper().getInputs().keySet().stream().allMatch(this::isResolved)
+				&& n.getMapper().getActivators().keySet().stream().allMatch(this::isResolved);
+	}
+
+	// a node runs only if all its inputs ran and every activator exposes the requested exit
+	private boolean isActive(Node n) {
+		if (n.getMapper().getInputs().keySet().stream().anyMatch(skipped::contains)) {
+			return false;
+		}
+
+		for (Map.Entry<Integer, String> act : n.getMapper().getActivators().entrySet()) {
+			Map<String, Object> produced = outputs.get(act.getKey());
+
+			if (produced == null || !produced.containsKey(act.getValue())) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private Map<String, Object> resolveInputs(Node n) {
