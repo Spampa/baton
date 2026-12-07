@@ -9,10 +9,27 @@
   </parent>
   <artifactId>baton-persistence</artifactId>
 
+  <properties>
+    <sqlite-jdbc.version>3.54.1.0</sqlite-jdbc.version>
+    <gson.version>2.15.0</gson.version>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>it.unibg</groupId>
       <artifactId>baton-core</artifactId>
+    </dependency>
+    <!-- Driver JDBC per il database embedded SQLite (RF-03) -->
+    <dependency>
+      <groupId>org.xerial</groupId>
+      <artifactId>sqlite-jdbc</artifactId>
+      <version>${sqlite-jdbc.version}</version>
+    </dependency>
+    <!-- Esportazione e caricamento dei progetti in JSON (RF-09) -->
+    <dependency>
+      <groupId>com.google.code.gson</groupId>
+      <artifactId>gson</artifactId>
+      <version>${gson.version}</version>
     </dependency>
   </dependencies>
 </project>
