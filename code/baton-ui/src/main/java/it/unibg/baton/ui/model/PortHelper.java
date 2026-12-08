@@ -1,5 +1,6 @@
 package it.unibg.baton.ui.model;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -12,12 +13,20 @@ import it.unibg.baton.core.field.TextField;
 
 public final class PortHelper {
 
+	// comparatore per ordinare i campi in ordine naturale, considerando il nome e i numeri finali
+    public static final Comparator<Field<?>> NATURAL_FIELD_ORDER = Comparator.comparing(
+            Field::getName,
+            Comparator.comparing(PortHelper::stripTrailingDigits, String.CASE_INSENSITIVE_ORDER)
+                      .thenComparingLong(PortHelper::trailingNumber)
+    );
+
     private PortHelper() {}
 
     public static List<Field<?>> topLevelFields(Port port) {
         return port.getIndex().entrySet().stream()
                 .filter(e -> !e.getKey().contains("."))
                 .<Field<?>>map(Map.Entry::getValue)
+                .sorted(NATURAL_FIELD_ORDER)
                 .toList();
     }
 
@@ -45,5 +54,32 @@ public final class PortHelper {
         if (field instanceof BooleanField) return "#f59e0b";
         if (field instanceof SelectField)  return "#c084fc";
         return "#94a3b8";
+    }
+    
+    // confronta due stringhe e rimuove eventuali numeri finali per ottenere il nome base
+
+    private static String stripTrailingDigits(String name) {
+        int i = name.length();
+        while (i > 0 && Character.isDigit(name.charAt(i - 1))) {
+            i--;
+        }
+        return name.substring(0, i);
+    }
+    
+    // estrae il numero finale da una stringa, se presente, altrimenti restituisce -1
+
+    private static long trailingNumber(String name) {
+        int i = name.length();
+        while (i > 0 && Character.isDigit(name.charAt(i - 1))) {
+            i--;
+        }
+        if (i == name.length()) {
+            return -1L;
+        }
+        try {
+            return Long.parseLong(name.substring(i));
+        } catch (NumberFormatException e) {
+            return -1L;
+        }
     }
 }
