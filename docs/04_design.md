@@ -120,7 +120,7 @@ Le decisioni principali sono riportate in forma sintetica rispetto al modello de
 | Tre package a strati, senza cicli | Package unico, moduli Maven separati fin dall'inizio | Separazione delle responsabilità e lavoro in parallelo con una struttura semplice; i moduli restano un'opzione |
 | `baton-engine` pipes and filters sequenziale | Ogni blocco chiama direttamente il successivo | I blocchi non si conoscono tra loro e gli errori vengono gestiti in un solo punto |
 | Database embedded SQLite via JDBC | File JSON, Firebase | Vincolo di progetto (database embedded), operazioni CRUD sui flow chart, nessuna installazione richiesta |
-| JavaFX come libreria UI (proposta) | Swing | Grafica, CSS e animazioni già disponibili per l'editor (RF-04), lo sfondo blueprint (RF-11) e il testimone (RF-13). Da confermare con il prototipo dell'editor in TB1 (Project Plan, sezione 6) |
+| JavaFX come libreria UI | Swing | Grafica, CSS e animazioni già disponibili per l'editor (RF-04), lo sfondo blueprint (RF-11) e il testimone (RF-13). I rischi di integrazione sono descritti nel Project Plan (sezione 6) |
 
 ### 2.4 Librerie esterne
 
@@ -130,8 +130,8 @@ Le dipendenze sono gestite con Maven e dichiarate nel `pom.xml`, insieme alle re
 | :--- | :--- |
 | `org.xerial:sqlite-jdbc` | Driver JDBC per il database embedded SQLite |
 | `com.google.code.gson:gson` | Esportazione e caricamento dei progetti in formato JSON (RF-09) |
-| `org.apache.logging.log4j:log4j-core` | Logging delle esecuzioni e degli errori dei blocchi, su console e su file |
-| `org.openjfx:javafx-controls`, `javafx-fxml` | Interfaccia grafica (se la proposta viene confermata) |
+| `org.apache.logging.log4j:log4j-core` | Logging delle esecuzioni e degli errori dei blocchi, su console e su file (`baton-core`) |
+| `org.openjfx:javafx-controls`, `javafx-fxml` | Interfaccia grafica ed editor a grafo (`baton-ui`) |
 | `org.junit.jupiter:junit-jupiter` | Test di unità |
 
 ## 3. Software Design
@@ -187,25 +187,36 @@ Il diagramma è una prima versione da allineare con il class diagram StarUML, da
 
 ### 3.2 Design pattern
 
-I pattern adottati sono tra quelli visti a lezione (Lethbridge e Laganière, capitolo 6) e sono descritti con lo schema contesto, problema e soluzione. Seguendo l'indicazione del corso di non abusare dei pattern, ne sono stati applicati solo tre, nei punti in cui emergono direttamente dai requisiti.
+I pattern sono descritti con lo schema usato a lezione (Lethbridge e Laganière, capitolo 6): contesto, problema, forze e soluzione, con gli antipattern da evitare quando sono rilevanti. Nella soluzione i ruoli del pattern sono indicati tra virgolette caporali (es. «Factory») e associati alle classi di Baton. Seguendo l'indicazione del corso di non abusare dei pattern, ne sono stati applicati solo quattro, nei punti in cui emergono direttamente dai requisiti. Factory, Observer e Singleton sono descritti nel capitolo 6 di Lethbridge e Laganière; Template Method fa parte del catalogo dei pattern comportamentali di Head First Design Patterns (indicato come "Template" nell'indice dei pattern visto a lezione).
 
 #### 3.2.1 Factory (creazione dei blocchi)
 
 * **Contesto:** il `baton-engine` e l'editor funzionano come un framework che deve creare blocchi di cui non conosce in anticipo la classe concreta. I blocchi aumenteranno nel tempo (RF-07, RF-08, RF-12).
-* **Problema:** come aggiungere un nuovo tipo di blocco senza modificare il `core` (RNF-03)?
-* **Soluzione:** il `core` definisce l'interfaccia `BlockFactory`, con un metodo `create(String type)` che restituisce un `Block` e il metodo inverso `typeOf(Block)`. L'implementazione `BlockRegistry` associa a ogni tipo il costruttore del blocco concreto (una `Map<String, Supplier<Block>>` con riferimenti come `OperationalBlock::new`); il tipo è il nome semplice della classe. L'editor usa la factory per popolare l'elenco dei blocchi disponibili, mentre `persistence`, quando carica un flow chart dal database, legge il tipo salvato e chiede alla factory di ricreare il blocco corretto (`WorkflowAssembler`). Aggiungere un blocco significa quindi scrivere una nuova classe e registrarla, senza toccare il motore.
+* **Problema:** come permettere di aggiungere un nuovo tipo di blocco a un sistema costruito sul framework, senza modificare il `core` (RNF-03)?
+* **Forze:** il framework deve creare e usare classi di blocchi che non conosce ancora; la persistenza deve poter ricreare un blocco partendo solo dal tipo salvato nel database.
+* **Soluzione:** il framework delega la creazione dei blocchi a una classe specializzata. Il `core` definisce l'interfaccia `BlockFactory` («Factory»), con il metodo `create(String type)` che restituisce un `Block` («GenericClass») e il metodo inverso `typeOf(Block)`. L'implementazione `BlockRegistry` («ApplSpecificFactory») associa a ogni tipo il costruttore del blocco concreto (una `Map<String, Supplier<Block>>` con riferimenti come `OperationalBlock::new`); il tipo è il nome semplice della classe. I blocchi concreti come `OperationalBlock` e `ParserBlock` sono le «ApplSpecificClass». L'editor usa la factory per popolare l'elenco dei blocchi disponibili, mentre `WorkflowAssembler` di `persistence`, quando carica un flow chart dal database, legge il tipo salvato e chiede alla factory di ricreare il blocco corretto: entrambi hanno il ruolo di «CreationRequester». Aggiungere un blocco significa quindi scrivere una nuova classe e registrarla, senza toccare il motore.
 
 #### 3.2.2 Observer (notifiche di esecuzione)
 
-* **Contesto:** durante un'esecuzione la UI deve sapere quale blocco è in corso (testimone, RF-13) e quale blocco è fallito e perché (RF-02, RF-06).
-* **Problema:** se il `baton-engine` chiamasse direttamente l'editor, il `core` dipenderebbe dalla `ui`, creando un ciclo tra i package e rendendo il motore non testabile senza interfaccia.
-* **Soluzione:** il `core` definisce l'interfaccia `EsecuzioneListener` (l'osservatore), con i metodi `bloccoAvviato`, `bloccoCompletato`, `bloccoFallito` ed `esecuzioneTerminata`. Il `baton-engine` (l'osservabile) mantiene una lista di listener e li notifica a ogni passo. Editor e logger si registrano come listener. In questo modo si evita l'antipattern in cui osservatore e osservabile si conoscono a vicenda. Si usa un'interfaccia propria perché `java.util.Observable` è deprecata da Java 9.
+* **Contesto:** durante un'esecuzione la UI deve sapere quale blocco è in corso (testimone, RF-13) e quale blocco è fallito e perché (RF-02, RF-06). Un'associazione diretta tra motore ed editor renderebbe le due classi inseparabili.
+* **Problema:** come ridurre l'interconnessione tra il `baton-engine` e le classi che devono essere avvisate, che appartengono a moduli diversi (`core` e `ui`)?
+* **Forze:** si vuole la massima flessibilità: il motore deve restare utilizzabile e testabile senza interfaccia, e deve poter notificare più destinatari (editor e logger). Se il `baton-engine` chiamasse direttamente l'editor, il `core` dipenderebbe dalla `ui`, creando un ciclo tra i package.
+* **Soluzione:** il `core` definisce l'interfaccia `EsecuzioneListener` («Observer»), con i metodi `bloccoAvviato`, `bloccoCompletato`, `bloccoFallito` ed `esecuzioneTerminata`, che specializzano il metodo generico `update()`. Il `baton-engine` svolge insieme i ruoli di «Observable» e «ConcreteObservable»: mantiene una lista di listener (`addObserver()`) e li notifica a ogni passo (`notifyObservers()`). Editor e logger («ConcreteObserver») implementano l'interfaccia e si registrano come listener. Si usa un'interfaccia propria perché `java.util.Observable` è deprecata da Java 9.
+* **Antipattern evitati:** collegare direttamente osservatore e osservabile in modo che abbiano un riferimento l'uno all'altro; rendere gli osservatori sottoclassi dell'osservabile.
 
 #### 3.2.3 Singleton (connessione al database)
 
-* **Contesto:** tutte le classi di `persistence` che leggono e scrivono progetti e flow chart devono accedere allo stesso file `baton.db`.
-* **Problema:** come garantire che esista un solo punto di accesso al database, raggiungibile da tutte queste classi?
-* **Soluzione:** la classe `DatabaseManager` ha un costruttore privato e un metodo statico `getInstance()` che restituisce sempre la stessa istanza. Al primo accesso apre la connessione e crea le tabelle se non esistono. Siccome il Singleton rende più difficili i test, il percorso del database può essere impostato prima del primo utilizzo con `setDatabasePath(Path)` e la connessione può essere chiusa con `shutdown()`: i test JUnit usano un database temporaneo, senza toccare quello dell'utente. L'accesso alla connessione è serializzato dai metodi `inTransaction` e `query`, perché la UI e il `baton-engine` lavorano su thread diversi.
+* **Contesto:** tutte le classi di `persistence` che leggono e scrivono progetti e flow chart devono accedere allo stesso file `baton.db`, quindi deve esistere una sola istanza della classe che gestisce la connessione.
+* **Problema:** come garantire che non sia mai possibile creare più di un'istanza di questa classe?
+* **Forze:** un costruttore pubblico non può garantire che venga creata una sola istanza; l'istanza deve però essere accessibile a tutte le classi che ne hanno bisogno.
+* **Soluzione:** la classe `DatabaseManager` («Singleton») ha un costruttore privato, un attributo statico `instance` (theInstance) e un metodo statico `getInstance()` che crea l'istanza al primo accesso e restituisce sempre la stessa. Al primo accesso apre la connessione e crea le tabelle se non esistono. Siccome il Singleton rende più difficili i test, il percorso del database può essere impostato prima del primo utilizzo con `setDatabasePath(Path)` e la connessione può essere chiusa con `shutdown()`: i test JUnit usano un database temporaneo, senza toccare quello dell'utente. L'accesso alla connessione è serializzato dai metodi `inTransaction` e `query`, perché la UI e il `baton-engine` lavorano su thread diversi.
+
+#### 3.2.4 Template Method (esecuzione di un blocco)
+
+* **Contesto:** ogni blocco concreto (RF-07, RF-08) ha una logica diversa, ma tutti devono rispettare la stessa sequenza: validare gli input ricevuti, eseguire l'operazione e validare gli output prodotti.
+* **Problema:** come garantire che la validazione avvenga sempre, senza ripeterla in ogni blocco e senza che un blocco possa saltarla?
+* **Forze:** separare ciò che cambia (la logica del singolo blocco) da ciò che non cambia (la sequenza di validazione); il `baton-engine` deve invocare tutti i blocchi allo stesso modo, senza conoscerne la classe concreta.
+* **Soluzione:** la classe astratta `Block` definisce il metodo `final` `run(Map<String, Object>)` (il metodo template), che contiene lo scheletro dell'algoritmo: valida i valori con la porta di input (`inputPort.validate`), chiama il metodo astratto `exec(Input)` e valida il risultato con la porta di output (`outputPort.validate`); se `exec` restituisce `null` viene sollevata una `IllegalStateException`. I blocchi concreti (`OperationalBlock`, `ParserBlock`, `StringManipulationBlock`, `FileWriterBlock`, `TriggerBlock`) ridefiniscono solo `exec` con `@Override`. Siccome `run` è `final`, nessuna sottoclasse può modificare la sequenza o saltare la validazione.
 
 ### 3.3 Base di dati
 
