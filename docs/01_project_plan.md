@@ -2,6 +2,10 @@
 
 Progetto svolto da Nicolò Spampatti (Matr. 1099040), Marco Magri (Matr. 1100084), Giovanni Ghilardi (Matr. 1099052), Matteo Piffari (Matr. 1099051)
 
+| Versione | Data | Modifiche |
+|---|---|---|
+| 0.1.0 | 10/12/2026 | Prima versione inviata in review: scelta di JavaFX come libreria UI, librerie esterne Maven e design pattern adottati |
+
 ## 1. Introduzione
 Baton è un software sviluppato in Java per creare automazioni basate su blocchi. Baton si ispira ai più noti progetti come [n8n](https://n8n.io/) oppure [Node-RED](https://nodered.org/). Lo sviluppo punta a realizzare un prodotto portabile, affidabile e manutenibile, dotato di un motore di esecuzione facilmente estendibile e di un'interfaccia per collegare visualmente i vari blocchi. Il modo di operare adottato è incrementale, nello specifico secondo il modello RAD (Rapid Application Development).
 
@@ -23,17 +27,29 @@ I rischi principali individuati e le relative mitigazioni sono:
 * **Integrazione tra le aree:** interfaccia, motore di esecuzione, persistenza e blocchi possono risultare incompatibili durante l'integrazione. Si definiranno interfacce stabili, si integrerà frequentemente tramite Pull Request e si manterranno test automatici per i contratti tra moduli.
 * **Gestione degli errori dei blocchi:** un errore in un blocco potrebbe causare il crash dell'intera applicazione. Il motore dovrà isolare l'errore, interrompere l'automazione in modo controllato e mostrare all'utente il blocco e la causa del fallimento; il comportamento sarà verificato con test JUnit.
 * **Conflitti di codice:** modifiche parallele possono causare conflitti durante i merge su GitHub. Si useranno branch brevi, Pull Request frequenti e code review obbligatorie.
-* **Tecnologia UI ancora da definire:** la scelta della libreria UI può introdurre vincoli di integrazione o di portabilità. La decisione sarà verificata con un prototipo dell'editor e registrata nell'SRS prima di vincolare l'implementazione.
+* **Integrazione di JavaFX:** la libreria UI scelta è JavaFX, che dal JDK 11 non è più inclusa in Java e va quindi aggiunta come dipendenza Maven (`org.openjfx`), con artefatti specifici per sistema operativo. Ciò può introdurre problemi di configurazione o di portabilità tra le postazioni del team. Le dipendenze saranno dichiarate nel `pom.xml` di `baton-ui` e l'avvio dell'editor sarà verificato su tutti i sistemi operativi usati dal team.
+
 L'utilizzo di un database embedded (SQLite) mitiga i rischi legati alla configurazione di server esterni.
 
 ## 7. Personale
 Il team è costituito da quattro sviluppatori (Spampatti, Magri, Ghilardi, Piffari). È stimato un impiego medio di 30-40 ore a persona per coprire tutte le fasi, dalla modellazione UML alla codifica fino al collaudo finale.
 
 ## 8. Metodi e tecniche
-Per l'ingegneria del software verrà ampiamente utilizzato StarUML (versione 5) per tracciare Use Case, Class Diagram (con successiva autogenerazione del codice scheletro), State Machine, Sequence, Communication o Timing Diagram, Activity, Component e Package Diagram. Il testing verrà effettuato tramite casi di test JUnit mantenuti all'interno di una directory dedicata del progetto Maven (`src/test/java/`). Per il logging applicativo si valuterà Log4j, indicandolo come libreria esterna Maven nel `pom.xml` qualora venga adottato.
+Per l'ingegneria del software verrà ampiamente utilizzato StarUML (versione 5) per tracciare Use Case, Class Diagram (con successiva autogenerazione del codice scheletro), State Machine, Sequence, Communication o Timing Diagram, Activity, Component e Package Diagram. Il testing verrà effettuato tramite casi di test JUnit mantenuti all'interno di una directory dedicata del progetto Maven (`src/test/java/`). Le librerie esterne sono gestite con Maven e dichiarate nei `pom.xml` dei moduli:
+* **sqlite-jdbc** (`org.xerial:sqlite-jdbc`): driver JDBC per il database SQLite embedded (`baton-persistence`).
+* **Gson** (`com.google.code.gson:gson`): esportazione e caricamento dei progetti in formato JSON (`baton-persistence`).
+* **JavaFX** (`org.openjfx:javafx-controls`, `javafx-fxml`): interfaccia grafica e editor a grafo (`baton-ui`).
+* **Log4j** (`org.apache.logging.log4j:log4j-core`): logging delle esecuzioni e degli errori dei blocchi, su console e su file (`baton-core`).
+* **JUnit 5** (`org.junit.jupiter:junit-jupiter`): test di unità, con scope `test` (dichiarato nel `pom.xml` padre per tutti i moduli).
 
 ## 9. Garanzia di qualità
-La qualità del codice sarà garantita dal rispetto delle logiche dell'Information Hiding, dall'utilizzo coerente del polimorfismo, dal basso accoppiamento tra i package e dall'applicazione di design pattern mirati. Ogni Pull Request dovrà ricevere una review obbligatoria prima dell'integrazione. I test JUnit relativi al codice modificato dovranno essere inclusi nella stessa Pull Request del codice. L'affidabilità in fase di runtime (gestione blocchi in errore) sarà validata dai test di unità.
+La qualità del codice sarà garantita dal rispetto delle logiche dell'Information Hiding, dall'utilizzo coerente del polimorfismo, dal basso accoppiamento tra i package e dall'applicazione di design pattern mirati (descritti nel documento di Design, sezione 3.2):
+* **Factory:** l'interfaccia `BlockFactory` e la sua implementazione `BlockRegistry` creano i blocchi a partire dal loro tipo; l'editor la usa per elencare i blocchi disponibili e la persistenza per ricreare i blocchi salvati.
+* **Template Method:** il metodo `final` `run` della classe astratta `Block` valida input e output e delega la logica specifica al metodo astratto `exec`, implementato da ogni blocco concreto.
+* **Singleton:** `DatabaseManager` fornisce un unico punto di accesso al database SQLite.
+* **Observer:** il motore di esecuzione notifica l'avvio, il completamento o il fallimento dei blocchi agli osservatori registrati (editor e logger), senza dipendere da essi.
+
+Ogni Pull Request dovrà ricevere una review obbligatoria prima dell'integrazione. I test JUnit relativi al codice modificato dovranno essere inclusi nella stessa Pull Request del codice. L'affidabilità in fase di runtime (gestione blocchi in errore) sarà validata dai test di unità.
 
 ## 10. Pacchetti di lavoro (workpackages)
 Le macro-attività (o workpackages) individuate sono riportate di seguito, con i timebox in cui vengono svolte (vedi Project Management, sezione 1.2):
@@ -45,10 +61,10 @@ Le macro-attività (o workpackages) individuate sono riportate di seguito, con i
 * **WP6** (TB1–TB4): Sviluppo dei test e stesura della documentazione finale.
 
 ## 11. Risorse
-Oltre alle postazioni hardware personali dei membri, le risorse primarie includono gli ambienti di sviluppo (Eclipse), tool di modellazione UML (StarUML), strumenti Java (Java 21, Maven e JUnit), una libreria UI ancora da definire, il DB (SQLite) e il repository (GitHub).
+Oltre alle postazioni hardware personali dei membri, le risorse primarie includono gli ambienti di sviluppo (Eclipse), tool di modellazione UML (StarUML), strumenti Java (Java 21, Maven e JUnit), la libreria UI (JavaFX), il DB (SQLite) e il repository (GitHub).
 
 ## 12. Budget e programma
-Il progetto non prevede alcun budget economico. Le milestone del programma sono Requirements Planning l'8 novembre 2026, User Design & Construction il 20 dicembre 2026 e Cutover il 6 gennaio 2027. Il lavoro è organizzato in timebox di durata massima di 17 giorni, tendenzialmente di due settimane; il project plan deve essere approvato tramite Issue entro il 14 dicembre 2026 e l'esame è previsto per il 14 gennaio 2027. Lo sviluppo e il commit finale devono concludersi entro il 6 gennaio 2027.
+Il progetto non prevede alcun budget economico. Le milestone del programma sono Requirements Planning l'8 novembre 2026, User Design & Construction il 20 dicembre 2026 e Cutover il 6 gennaio 2027. Il lavoro è organizzato in timebox di durata massima di 17 giorni, tendenzialmente di due settimane; il project plan deve essere consegnato e condiviso tramite Issue entro il 14 dicembre 2026, un mese prima dell'esame previsto per il 14 gennaio 2027, poiché l'approvazione del piano è necessaria per sostenere la prova scritta. Lo sviluppo e il commit finale devono concludersi entro il 6 gennaio 2027.
 
 ## 13. Cambiamenti
 Data l'adozione del paradigma RAD, le modifiche in corso d'opera sono previste. Ogni cambiamento sostanziale ad architettura o requisiti dovrà essere discusso dal team e formalizzato all'interno di una specifica Pull Request o Issue su GitHub per poterne tenere traccia nella history.

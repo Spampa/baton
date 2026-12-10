@@ -124,7 +124,7 @@ Il team assegna le priorità dei requisiti basandosi sul criterio **MoSCoW**. L'
 ### 3.4 Vincoli
 - Linguaggio Java 21, dipendenze gestite con Maven, progetti importabili in Eclipse
 - Database embedded SQLite
-- Libreria UI: da definire (proposta: JavaFX)
+- Libreria UI: JavaFX
 
 ### 3.5 Casi d'uso
 <!-- da completare: use case diagram e descrizione dei casi d'uso principali -->
