@@ -11,6 +11,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import it.unibg.baton.core.block.OperationalBlock;
+import it.unibg.baton.core.block.TriggerBlock;
 import it.unibg.baton.core.block.ValidationException;
 
 class ExecutionEnvironmentTest {
@@ -19,8 +20,11 @@ class ExecutionEnvironmentTest {
 	void serialSumFromWorkflow() throws ConnectionException, ValidationException {
 		Workflow wf = new Workflow("serial-sum");
 
+		int trigger = wf.addNode(new TriggerBlock());
 		int first = wf.addNode(new OperationalBlock());
 		int second = wf.addNode(new OperationalBlock());
+
+		wf.setActivator(trigger, "start", first);
 
 		// first: 2 + 3 = 5
 		wf.setConstant(first, "operation", "add"); // forced value
@@ -33,6 +37,7 @@ class ExecutionEnvironmentTest {
 		wf.setConstant(second, "number2", new BigDecimal(10));
 
 		Map<Integer, Map<String, Object>> out = wf.exec();
+		assertEquals(true, out.get(trigger).get("start"));
 		assertEquals(new BigDecimal("5"), out.get(first).get("result"));
 		assertEquals(new BigDecimal("15"), out.get(second).get("result"));
 	}
