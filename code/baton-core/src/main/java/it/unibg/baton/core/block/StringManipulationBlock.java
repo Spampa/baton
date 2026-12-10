@@ -31,6 +31,8 @@ public class StringManipulationBlock extends Block {
 	
 	
 	private static final List<Field<?>> string2Fields = List.of(string2);// lista per la seconda stringa per i campi che la richiedono
+	private static final List<Field<?>> occurrenceFields = List.of(
+			new TextField("string2", "String to count literally in the first string", true));
 	
 	private static final Option OPT1 = new Option(CONCATENATE, "Concatenate the two strings", List.of(new TextField("string2", "String to concatenate with the first string", true)));
 	private static final Option OPT2 = new Option(SUBSTRING, "Extract a substring from the first string", List.of(index1, index2));
@@ -38,7 +40,7 @@ public class StringManipulationBlock extends Block {
 	+ "if there is a second string passed, then every equals string to the string passed is converted to uppercase", string2Fields);  //nel caso di toUpperCase se passo una seconda scritta tutte le lettere e parole nella prima che sono identiche alla seconda diventano to upper
 	private static final Option OPT4 = new Option(TO_LOWERCASE, "Convert all the letter to lower case of the first string, "
 	+ "if there is a second string passed, then every equals string to the string passed is converted to lowercase", string2Fields); //nel caso di toLowerCase se passo una seconda scritta tutte le lettere e parole nella prima che sono identiche alla seconda diventano to lower
-	private static final Option OPT5 = new Option(OCCURRENCE, "Count the occurrences of the second string in the first string", string2Fields);
+	private static final Option OPT5 = new Option(OCCURRENCE, "Count non-overlapping literal occurrences of the second string in the first string", occurrenceFields);
 	
 	//list of options to pass to the select field
 	private static final List<Option> options = List.of(OPT1, OPT2, OPT3, OPT4, OPT5);
@@ -76,8 +78,18 @@ public class StringManipulationBlock extends Block {
 			case SUBSTRING:
 				
 				String str = in.getText("string1");
-				int start = in.getNumeric("operation."+ SUBSTRING + ".index1").intValue();
-				int end = in.getNumeric("operation."+ SUBSTRING + ".index2").intValue();
+				int start;
+				int end;
+				try {
+					start = in.getNumeric("operation."+ SUBSTRING + ".index1").intValueExact();
+					end = in.getNumeric("operation."+ SUBSTRING + ".index2").intValueExact();
+				} catch (ArithmeticException e) {
+					throw new IllegalArgumentException("substring indices must be integers within the supported range", e);
+				}
+				if (start < 0 || end < start || end > str.length()) {
+					throw new IllegalArgumentException(
+							"substring indices must satisfy 0 <= start <= end <= string length");
+				}
 				return Map.of("result", str.substring(start, end));
 				
 				
@@ -109,7 +121,12 @@ public class StringManipulationBlock extends Block {
 				
 				String str1 = in.getText("string1");
 				String str2 = in.getText("operation."+ OCCURRENCE + ".string2");
-				int count = str1.split(str2, -1).length - 1;
+				int count = 0;
+				int index = 0;
+				while ((index = str1.indexOf(str2, index)) >= 0) {
+					count++;
+					index += str2.length();
+				}
 				return Map.of("result", String.valueOf(count));
 				
 				

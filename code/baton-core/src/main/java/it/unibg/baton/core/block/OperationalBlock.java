@@ -1,5 +1,6 @@
 package it.unibg.baton.core.block;
 
+import java.math.MathContext;
 import java.util.List;
 import java.util.Map;
 
@@ -52,7 +53,7 @@ public class OperationalBlock extends Block{
 			return Map.of("result", in.getNumeric("number1").multiply(in.getNumeric("number2")));
 			
 		case DIVIDE:
-			return Map.of("result", in.getNumeric("number1").divide(in.getNumeric("number2")));
+			return Map.of("result", in.getNumeric("number1").divide(in.getNumeric("number2"), MathContext.DECIMAL128)); // arrototdamento a 34 cifre per evitare ad esempio numeri periodici come 1/3 che non possono essere rappresentati in un numero finito di cifre decimali
 			
 		default:
 			throw new IllegalStateException("unexpected option");
