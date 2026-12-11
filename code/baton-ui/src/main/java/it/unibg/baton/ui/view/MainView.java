@@ -1,6 +1,7 @@
 package it.unibg.baton.ui.view;
 
 import java.util.List;
+
 import java.util.Optional;
 
 import it.unibg.baton.core.block.Block;
@@ -30,6 +31,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.control.Tooltip;
 import javafx.util.StringConverter;
 
 public class MainView extends BorderPane {
@@ -79,6 +81,12 @@ public class MainView extends BorderPane {
     }
 
     private ToolBar buildToolbar() {
+    	
+    	Button runBtn = new Button("▶ Esegui Workflow");
+        runBtn.getStyleClass().add("run-btn");
+        runBtn.setTooltip(new Tooltip("Attiva il Trigger manuale ed esegue il workflow"));
+        runBtn.setOnAction(e -> runWorkflow(runBtn));
+        
         Label brand = new Label("BATON");
         brand.getStyleClass().add("brand-title");
 
@@ -93,10 +101,6 @@ public class MainView extends BorderPane {
         Button saveAsBtn = new Button("Salva come...");
         saveAsBtn.getStyleClass().add("secondary-btn");
         saveAsBtn.setOnAction(e -> saveWorkflowAs());
-
-        Button runBtn = new Button("▶ Esegui Workflow");
-        runBtn.getStyleClass().add("run-btn");
-        runBtn.setOnAction(e -> runWorkflow(runBtn));
 
         Button clearBtn = new Button("Nuovo / Pulisci");
         clearBtn.getStyleClass().add("secondary-btn");
@@ -277,6 +281,26 @@ public class MainView extends BorderPane {
     private record SaveAsChoice(Project project, String name) {}
 
     private void runWorkflow(Button runBtn) {
+        if (!controller.hasManualTrigger()) {
+            setFeedback("Trigger manuale mancante", "error");
+            showWarning(
+                    "Trigger manuale mancante",
+                    "Il workflow non può partire senza un blocco Trigger manuale.\n"
+                            + "Aggiungi un Trigger dalla palette a sinistra e collegalo ai blocchi da eseguire."
+            );
+            return;
+        }
+
+        if (!controller.hasConnectedManualTrigger()) {
+            setFeedback("Trigger manuale non collegato", "error");
+            showWarning(
+                    "Trigger manuale non collegato",
+                    "Il Trigger manuale è presente ma non è collegato a nessun blocco.\n"
+                            + "Collega l'uscita start del Trigger al primo blocco da eseguire."
+            );
+            return;
+        }
+
         runBtn.setDisable(true);
         setFeedback("Esecuzione in corso...", "running");
         canvas.refreshAllNodes();
@@ -297,6 +321,14 @@ public class MainView extends BorderPane {
                 showError("Il workflow si è interrotto", result.message());
             }
         });
+    }
+
+    private void showWarning(String header, String message) {
+        Alert alert = new Alert(Alert.AlertType.WARNING);
+        alert.setTitle("Avviso");
+        alert.setHeaderText(header);
+        alert.setContentText(message);
+        alert.showAndWait();
     }
 
     private void showError(String header, String message) {
