@@ -4,7 +4,6 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 import it.unibg.baton.core.block.Block;
 import it.unibg.baton.core.block.ValidationException;
@@ -44,6 +43,17 @@ public class Workflow {
 		}
 
 		n.getMapper().setConstants(key, value);
+	}
+	
+	public void setActivator(int activatorId, String exitName, int inId) throws ConnectionException {
+		Node activator = getNode(activatorId);
+		Node in = getNode(inId);
+		
+		try {
+			in.getMapper().setActivation(activator, exitName);
+		} catch(IllegalArgumentException e) {
+			throw new ConnectionException(activator, exitName, in);
+		}
 	}
 	
 	private Node getNode(int id) {
