@@ -1,9 +1,11 @@
 package it.unibg.baton.ui.view;
 
+import java.io.File;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
+import it.unibg.baton.core.block.FileWriterBlock;
 import it.unibg.baton.core.field.BooleanField;
 import it.unibg.baton.core.field.Field;
 import it.unibg.baton.core.field.NumericField;
@@ -24,7 +26,10 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.stage.DirectoryChooser;
+import javafx.stage.Window;
 import javafx.util.StringConverter;
 
 public class FieldFormBuilder {
@@ -110,9 +115,64 @@ public class FieldFormBuilder {
         if (current != null) {
             tf.setText(String.valueOf(current));
         }
-        tf.setPromptText(field.isRequired() ? "Inserisci testo..." : "Opzionale...");
+
+        boolean directoryField = isDirectoryField(node, fullKey);
+        tf.setPromptText(directoryField
+                ? "Seleziona cartella..."
+                : (field.isRequired() ? "Inserisci testo..." : "Opzionale..."));
         tf.textProperty().addListener((obs, oldV, newV) -> node.setConstant(fullKey, newV));
-        return tf;
+
+        if (!directoryField) {
+            return tf;
+        }
+
+        Button browseBtn = new Button("Sfoglia...");
+        browseBtn.getStyleClass().add("secondary-btn");
+        browseBtn.setMinWidth(Region.USE_PREF_SIZE);
+        browseBtn.setTooltip(new Tooltip("Apri esplora risorse per scegliere la cartella"));
+        browseBtn.setOnAction(e -> {
+            DirectoryChooser chooser = new DirectoryChooser();
+            chooser.setTitle("Seleziona cartella di destinazione");
+
+            File initialDir = resolveInitialDirectory(tf.getText());
+            if (initialDir != null) {
+                chooser.setInitialDirectory(initialDir);
+            }
+
+            Window owner = browseBtn.getScene() != null ? browseBtn.getScene().getWindow() : null;
+            File selected = chooser.showDialog(owner);
+            if (selected != null) {
+                tf.setText(selected.getAbsolutePath());
+            }
+        });
+
+        HBox.setHgrow(tf, Priority.ALWAYS);
+        tf.setMaxWidth(Double.MAX_VALUE);
+
+        HBox wrapper = new HBox(6, tf, browseBtn);
+        wrapper.setAlignment(Pos.CENTER_LEFT);
+        return wrapper;
+    }
+
+    private boolean isDirectoryField(EditorNode node, String fullKey) {
+        return node.getBlock() instanceof FileWriterBlock && "filePath".equals(fullKey);
+    }
+
+    private File resolveInitialDirectory(String currentPath) {
+        if (currentPath != null && !currentPath.isBlank()) {
+            File candidate = new File(currentPath.trim());
+            if (candidate.isDirectory()) {
+                return candidate;
+            }
+        }
+        String userHome = System.getProperty("user.home");
+        if (userHome != null) {
+            File homeDir = new File(userHome);
+            if (homeDir.isDirectory()) {
+                return homeDir;
+            }
+        }
+        return null;
     }
 
     private Node createNumericControl(EditorNode node, NumericField field, String fullKey) {
