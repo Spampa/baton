@@ -12,7 +12,8 @@ import it.unibg.baton.core.field.TextField;
 
 public class FileWriterBlock extends Block {
 
-    private static final TextField filePathField = new TextField("filePath", "Path of the file to write", false);
+    private static final TextField filePathField = new TextField("filePath", "Directory path where the file will be written", true);
+    private static final TextField fileNameField = new TextField("fileName", "Name of the file to write", true);
     private static final TextField contentField = new TextField("ContentToWrite", "Content to write to the file", true);
 
     private final Path fallbackDir;
@@ -25,10 +26,10 @@ public class FileWriterBlock extends Block {
     FileWriterBlock(Path fallbackDir) {
         super(
             "FileWriterBlock",
-            "This block allows you to write a string to a file. If the file does not exist it will be created, "
-            + "if it exists it will be overwritten. If path is omitted, it defaults to the user's Desktop. "
-            + "If an invalid or root path is provided, it falls back to the current user's home directory.",
-            List.of(filePathField, contentField),
+            "This block allows you to write a string to a file. Both the destination directory path and the file name are required. "
+            + "If the file does not exist it will be created, if it exists it will be overwritten. "
+            + "If an invalid or root directory path is provided, it falls back to the current user's home directory.",
+            List.of(filePathField, fileNameField, contentField),
             List.of()
         );
         this.fallbackDir = Objects.requireNonNull(fallbackDir, "fallbackDir must not be null");
@@ -37,11 +38,10 @@ public class FileWriterBlock extends Block {
     @Override
     protected Map<String, Object> exec(Input in) {
         String filePathStr = in.getText("filePath");
+        String fileNameStr = in.getText("fileName");
         String content = in.getText("ContentToWrite");
 
-        Path path = (filePathStr == null || filePathStr.isBlank())
-                ? resolveDefaultPath()
-                : resolveValidOrFallbackPath(filePathStr);
+        Path path = resolveTargetPath(filePathStr, fileNameStr);
 
         try {
             Files.writeString(path, content);
@@ -51,36 +51,32 @@ public class FileWriterBlock extends Block {
         }
     }
 
-    private Path resolveDefaultPath() {
-        Path desktop = fallbackDir.resolve("Desktop");
-        Path targetDir = Files.isDirectory(desktop) ? desktop : fallbackDir;
-        return targetDir.resolve("output.txt");
-    }
+    private Path resolveTargetPath(String dirPathStr, String fileNameStr) {
+        String sanitizedFileName = sanitizeFileName(fileNameStr);
 
-    private Path resolveValidOrFallbackPath(String filePathStr) {
-        try {
-            Path candidate = Path.of(filePathStr.trim());
-            Path parent = candidate.getParent();
-            boolean isRootDir = parent != null && parent.equals(candidate.getRoot());
-            boolean validTarget = candidate.isAbsolute()
-                    && parent != null
-                    && !isRootDir
-                    && Files.isDirectory(parent)
-                    && !Files.isDirectory(candidate);
-            if (validTarget) {
-                return candidate;
+        if (dirPathStr != null && !dirPathStr.isBlank()) {
+            try {
+                Path dir = Path.of(dirPathStr.trim()).normalize();
+                boolean isRootDir = dir.equals(dir.getRoot());
+                if (dir.isAbsolute() && !isRootDir && Files.isDirectory(dir)) {
+                    Path candidate = dir.resolve(sanitizedFileName);
+                    if (!Files.isDirectory(candidate)) {
+                        return candidate;
+                    }
+                }
+            } catch (InvalidPathException ignored) {
+                // Sintassi non valida: passa al fallback nella cartella utente
             }
-        } catch (InvalidPathException ignored) {
-            // Sintassi non valida: passa al fallback nella cartella utente
         }
-        return fallbackDir.resolve(extractFileName(filePathStr));
+
+        return fallbackDir.resolve(sanitizedFileName);
     }
 
-    private String extractFileName(String rawInput) {
+    private String sanitizeFileName(String rawInput) {
         if (rawInput == null || rawInput.isBlank()) {
             return "output.txt";
         }
-        // Prende l'ultimo segmento dopo eventuali / o \
+        // Prende l'ultimo segmento dopo eventuali / o \ per evitare path traversal nel nome file
         String trimmed = rawInput.trim().replaceAll("[\\\\/]+$", "");
         int lastSep = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
         String candidate = (lastSep >= 0) ? trimmed.substring(lastSep + 1) : trimmed;
