@@ -1,5 +1,7 @@
 package it.unibg.baton.ui.model;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -13,7 +15,11 @@ import it.unibg.baton.core.field.TextField;
 
 public final class PortHelper {
 
-	// comparatore per ordinare i campi in ordine naturale, considerando il nome e i numeri finali
+    public static final String ACTIVATOR_COLOR_HEX = "#f59e0b";
+
+    public record PortEntry(String key, Field<?> field, int depth) {}
+
+    // Comparatore per ordinare i campi in ordine naturale, considerando il nome e i numeri finali
     public static final Comparator<Field<?>> NATURAL_FIELD_ORDER = Comparator.comparing(
             Field::getName,
             Comparator.comparing(PortHelper::stripTrailingDigits, String.CASE_INSENSITIVE_ORDER)
@@ -28,6 +34,43 @@ public final class PortHelper {
                 .<Field<?>>map(Map.Entry::getValue)
                 .sorted(NATURAL_FIELD_ORDER)
                 .toList();
+    }
+
+    /**
+     * Restituisce tutti i campi di input attualmente attivi per il nodo,
+     * includendo i sotto-campi annidati dell'opzione selezionata nei SelectField.
+     */
+    public static List<PortEntry> activeInputEntries(EditorNode node) {
+        List<PortEntry> result = new ArrayList<>();
+        List<Field<?>> roots = topLevelFields(node.getBlock().getInputPort());
+        collectActiveEntries(node, roots, "", 0, result);
+        return Collections.unmodifiableList(result);
+    }
+
+    private static void collectActiveEntries(
+            EditorNode node,
+            List<Field<?>> fields,
+            String prefix,
+            int depth,
+            List<PortEntry> out) {
+        for (Field<?> field : fields) {
+            String fullKey = prefix + field.getName();
+            out.add(new PortEntry(fullKey, field, depth));
+
+            if (field instanceof SelectField sf) {
+                Object raw = node.getConstant(fullKey);
+                if (raw instanceof String selected && !selected.isBlank()) {
+                    List<Field<?>> nested = sf.fieldFor(selected);
+                    if (!nested.isEmpty()) {
+                        collectActiveEntries(node, nested, fullKey + "." + selected + ".", depth + 1, out);
+                    }
+                }
+            }
+        }
+    }
+
+    public static boolean isActivatorOutput(Field<?> field) {
+        return field instanceof BooleanField;
     }
 
     public static boolean areCompatible(Field<?> outputField, Field<?> inputField) {
@@ -55,8 +98,6 @@ public final class PortHelper {
         if (field instanceof SelectField)  return "#c084fc";
         return "#94a3b8";
     }
-    
-    // confronta due stringhe e rimuove eventuali numeri finali per ottenere il nome base
 
     private static String stripTrailingDigits(String name) {
         int i = name.length();
@@ -65,8 +106,6 @@ public final class PortHelper {
         }
         return name.substring(0, i);
     }
-    
-    // estrae il numero finale da una stringa, se presente, altrimenti restituisce -1
 
     private static long trailingNumber(String name) {
         int i = name.length();

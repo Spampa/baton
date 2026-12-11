@@ -16,7 +16,7 @@ public class WorkflowController {
 
     public record ExecutionResult(boolean success, String message) {}
 
-    private record WorkflowOutput(Map<EditorNode, Map<String, Object>> byNode) {}
+    private record WorkflowOutput(Map<EditorNode, Map<String, Object>> executedOutputs) {}
 
     private final EditorGraph graph;
 
@@ -60,28 +60,47 @@ public class WorkflowController {
                 for (EditorConnection conn : graph.getConnections()) {
                     int outId = engineNodeIds.get(conn.fromNode());
                     int inId = engineNodeIds.get(conn.toNode());
-                    workflow.connect(outId, conn.outKey(), inId, conn.inKey());
+                    if (conn.isActivator()) {
+                        workflow.setActivator(outId, conn.outKey(), inId);
+                    } else {
+                        workflow.connect(outId, conn.outKey(), inId, conn.inKey());
+                    }
                 }
 
                 Map<Integer, Map<String, Object>> rawOutputs = workflow.exec();
 
                 Map<EditorNode, Map<String, Object>> mappedOutputs = new HashMap<>();
                 for (Map.Entry<EditorNode, Integer> entry : engineNodeIds.entrySet()) {
-                    Map<String, Object> out = rawOutputs.getOrDefault(entry.getValue(), Map.of());
-                    mappedOutputs.put(entry.getKey(), out);
+                    if (rawOutputs.containsKey(entry.getValue())) {
+                        Map<String, Object> out = rawOutputs.get(entry.getValue());
+                        mappedOutputs.put(entry.getKey(), out != null ? out : Map.of());
+                    }
                 }
                 return new WorkflowOutput(mappedOutputs);
             }
         };
 
         task.setOnSucceeded(e -> {
-            Map<EditorNode, Map<String, Object>> outputs = task.getValue().byNode();
+            Map<EditorNode, Map<String, Object>> outputs = task.getValue().executedOutputs();
+            int executedCount = 0;
+            int skippedCount = 0;
+
             for (EditorNode uiNode : graph.getNodes()) {
-                uiNode.setLastOutputs(outputs.getOrDefault(uiNode, Map.of()));
-                uiNode.setStatus(EditorNode.Status.SUCCESS);
+                if (outputs.containsKey(uiNode)) {
+                    uiNode.setLastOutputs(outputs.get(uiNode));
+                    uiNode.setStatus(EditorNode.Status.SUCCESS);
+                    executedCount++;
+                } else {
+                    uiNode.setLastOutputs(Map.of());
+                    uiNode.setStatus(EditorNode.Status.SKIPPED);
+                    skippedCount++;
+                }
             }
-            onFinished.accept(new ExecutionResult(true,
-                    "Workflow completato (" + graph.getNodes().size() + " blocchi eseguiti)."));
+
+            String summary = skippedCount > 0
+                    ? "Workflow completato (%d eseguiti, %d saltati).".formatted(executedCount, skippedCount)
+                    : "Workflow completato (%d blocchi eseguiti).".formatted(executedCount);
+            onFinished.accept(new ExecutionResult(true, summary));
         });
 
         task.setOnFailed(e -> {

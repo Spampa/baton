@@ -4,9 +4,9 @@ import it.unibg.baton.ui.model.EditorConnection;
 import javafx.application.Platform;
 import javafx.geometry.Point2D;
 import javafx.scene.Cursor;
+import javafx.scene.Node;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
-import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.CubicCurve;
@@ -14,13 +14,13 @@ import javafx.scene.shape.CubicCurve;
 public class ConnectionCurveView extends CubicCurve {
 
     private final EditorConnection connection;
-    private final Pane coordinateSpace;
+    private final Node coordinateSpace;
     private final Circle fromPin;
     private final Circle toPin;
 
     public ConnectionCurveView(
             EditorConnection connection,
-            Pane coordinateSpace,
+            Node coordinateSpace,
             BlockNodeView fromView,
             BlockNodeView toView,
             Runnable onDeleteRequested) {
@@ -30,27 +30,33 @@ public class ConnectionCurveView extends CubicCurve {
         this.fromPin = fromView.getOutputPins().get(connection.outKey());
         this.toPin = toView.getInputPins().get(connection.inKey());
 
-        getStyleClass().add("connection-curve");
+        getStyleClass().add(connection.isActivator() ? "activator-curve" : "connection-curve");
         setFill(Color.TRANSPARENT);
         setStrokeWidth(2.6);
         setCursor(Cursor.HAND);
 
+        String targetDesc = connection.isActivator()
+                ? connection.toNode().getCustomTitle() + " [attiva]"
+                : connection.toNode().getCustomTitle() + "." + connection.inKey();
+
         Tooltip.install(this, new Tooltip(
                 connection.fromNode().getCustomTitle() + "." + connection.outKey()
-                        + " → " + connection.toNode().getCustomTitle() + "." + connection.inKey()
+                        + " → " + targetDesc
                         + "\n(Click destro per rimuovere)"));
 
         setOnMouseClicked(e -> {
             if (e.getButton() == MouseButton.SECONDARY) {
+                e.consume();
                 onDeleteRequested.run();
             }
         });
 
-        // Aggiorna la curva ad ogni spostamento di uno dei due blocchi
         fromView.layoutXProperty().addListener((o, a, b) -> updatePosition());
         fromView.layoutYProperty().addListener((o, a, b) -> updatePosition());
+        fromView.heightProperty().addListener((o, a, b) -> updatePosition());
         toView.layoutXProperty().addListener((o, a, b) -> updatePosition());
         toView.layoutYProperty().addListener((o, a, b) -> updatePosition());
+        toView.heightProperty().addListener((o, a, b) -> updatePosition());
 
         Platform.runLater(this::updatePosition);
     }

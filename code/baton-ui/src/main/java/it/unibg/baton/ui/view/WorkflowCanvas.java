@@ -4,23 +4,34 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import it.unibg.baton.core.field.Field;
 import it.unibg.baton.ui.model.EditorConnection;
 import it.unibg.baton.ui.model.EditorGraph;
 import it.unibg.baton.ui.model.EditorNode;
+import it.unibg.baton.ui.model.PortHelper;
 import javafx.geometry.Point2D;
+import javafx.scene.Group;
 import javafx.scene.control.Alert;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.CubicCurve;
+import javafx.scene.shape.Rectangle;
+import javafx.scene.transform.Scale;
 
 public class WorkflowCanvas extends Pane implements BlockNodeView.InteractionListener {
 
     private static final double PIN_SNAP_RADIUS = 18.0;
+    private static final double MIN_ZOOM = 0.45;
+    private static final double MAX_ZOOM = 1.85;
 
     private final EditorGraph graph;
+    private final Group worldGroup = new Group();
     private final Pane wiresLayer = new Pane();
     private final Pane nodesLayer = new Pane();
+    private final Scale zoomTransform = new Scale(1.0, 1.0, 0, 0);
 
     private final Map<EditorNode, BlockNodeView> nodeViews = new HashMap<>();
     private final Map<EditorConnection, ConnectionCurveView> curveViews = new HashMap<>();
@@ -29,25 +40,103 @@ public class WorkflowCanvas extends Pane implements BlockNodeView.InteractionLis
     private Consumer<EditorNode> onSelectionChanged = n -> {};
     private Runnable onGraphMutated = () -> {};
 
-    // Stato per la curva temporanea durante il trascinamento di un cavo
+    // Stato per il trascinamento di un cavo
     private CubicCurve previewCurve;
     private BlockNodeView dragFromView;
     private String dragOutKey;
     private Circle dragFromPin;
 
+    // Stato per pan della griglia
+    private double panStartSceneX;
+    private double panStartSceneY;
+    private double panStartTranslateX;
+    private double panStartTranslateY;
+    private boolean panning;
+
     public WorkflowCanvas(EditorGraph graph) {
         this.graph = graph;
         getStyleClass().add("blueprint-canvas");
+        setFocusTraversable(true);
+
+        // Clipping per impedire che i nodi sbordino su palette/inspector durante zoom/pan
+        Rectangle clipRect = new Rectangle();
+        clipRect.widthProperty().bind(widthProperty());
+        clipRect.heightProperty().bind(heightProperty());
+        setClip(clipRect);
 
         wiresLayer.setPickOnBounds(false);
         nodesLayer.setPickOnBounds(false);
-        getChildren().addAll(wiresLayer, nodesLayer);
+        worldGroup.getTransforms().add(zoomTransform);
+        worldGroup.getChildren().addAll(wiresLayer, nodesLayer);
+        getChildren().add(worldGroup);
 
+        // Click su sfondo deseleziona; tasto destro/centrale avvia il pan
         setOnMousePressed(e -> {
+            requestFocus();
+            if (e.getButton() == MouseButton.SECONDARY || e.getButton() == MouseButton.MIDDLE) {
+                panning = true;
+                panStartSceneX = e.getSceneX();
+                panStartSceneY = e.getSceneY();
+                panStartTranslateX = worldGroup.getTranslateX();
+                panStartTranslateY = worldGroup.getTranslateY();
+                e.consume();
+                return;
+            }
             if (e.getTarget() == this) {
                 selectNode(null);
             }
         });
+
+        setOnMouseDragged(e -> {
+            if (panning) {
+                worldGroup.setTranslateX(panStartTranslateX + (e.getSceneX() - panStartSceneX));
+                worldGroup.setTranslateY(panStartTranslateY + (e.getSceneY() - panStartSceneY));
+                e.consume();
+            }
+        });
+
+        setOnMouseReleased(e -> {
+            if (panning) {
+                panning = false;
+                e.consume();
+            }
+        });
+
+        // Zoom centrato sul puntatore con la rotella del mouse
+        setOnScroll(e -> {
+            if (e.getDeltaY() == 0) {
+                return;
+            }
+            double factor = e.getDeltaY() > 0 ? 1.1 : 0.9;
+            double oldScale = zoomTransform.getX();
+            double newScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, oldScale * factor));
+            if (newScale == oldScale) {
+                return;
+            }
+
+            Point2D mouseInCanvas = sceneToLocal(e.getSceneX(), e.getSceneY());
+            double ratio = newScale / oldScale;
+            worldGroup.setTranslateX(mouseInCanvas.getX() - ratio * (mouseInCanvas.getX() - worldGroup.getTranslateX()));
+            worldGroup.setTranslateY(mouseInCanvas.getY() - ratio * (mouseInCanvas.getY() - worldGroup.getTranslateY()));
+            zoomTransform.setX(newScale);
+            zoomTransform.setY(newScale);
+            e.consume();
+        });
+
+        // Eliminazione nodo selezionato con Canc o Backspace
+        setOnKeyPressed(e -> {
+            if ((e.getCode() == KeyCode.DELETE || e.getCode() == KeyCode.BACK_SPACE) && selectedView != null) {
+                onDelete(selectedView);
+                e.consume();
+            }
+        });
+    }
+
+    public void resetViewport() {
+        zoomTransform.setX(1.0);
+        zoomTransform.setY(1.0);
+        worldGroup.setTranslateX(0);
+        worldGroup.setTranslateY(0);
     }
 
     public void setOnSelectionChanged(Consumer<EditorNode> listener) {
@@ -63,6 +152,11 @@ public class WorkflowCanvas extends Pane implements BlockNodeView.InteractionLis
         nodeViews.put(node, view);
         nodesLayer.getChildren().add(view);
         selectNode(view);
+    }
+
+    public void rebuildAll() {
+        nodeViews.values().forEach(BlockNodeView::rebuildPorts);
+        rebuildWires();
     }
 
     public void rebuildWires() {
@@ -83,7 +177,24 @@ public class WorkflowCanvas extends Pane implements BlockNodeView.InteractionLis
         curveViews.clear();
         wiresLayer.getChildren().clear();
         nodesLayer.getChildren().clear();
+        resetViewport();
         selectNode(null);
+    }
+    
+    public void loadFromGraph() {
+        nodeViews.clear();
+        curveViews.clear();
+        wiresLayer.getChildren().clear();
+        nodesLayer.getChildren().clear();
+        resetViewport();
+        selectNode(null);
+
+        for (EditorNode node : graph.getNodes()) {
+            BlockNodeView view = new BlockNodeView(node, this);
+            nodeViews.put(node, view);
+            nodesLayer.getChildren().add(view);
+        }
+        rebuildWires();
     }
 
     private void addWireView(EditorConnection conn) {
@@ -92,7 +203,7 @@ public class WorkflowCanvas extends Pane implements BlockNodeView.InteractionLis
         if (fromView == null || toView == null) {
             return;
         }
-        ConnectionCurveView curve = new ConnectionCurveView(conn, this, fromView, toView, () -> {
+        ConnectionCurveView curve = new ConnectionCurveView(conn, worldGroup, fromView, toView, () -> {
             graph.disconnect(conn);
             rebuildWires();
             onGraphMutated.run();
@@ -116,6 +227,7 @@ public class WorkflowCanvas extends Pane implements BlockNodeView.InteractionLis
 
     @Override
     public void onSelect(BlockNodeView nodeView) {
+        requestFocus();
         selectNode(nodeView);
     }
 
@@ -138,8 +250,11 @@ public class WorkflowCanvas extends Pane implements BlockNodeView.InteractionLis
         this.dragOutKey = outKey;
         this.dragFromPin = outPin;
 
+        Field<?> outField = fromView.getModel().getBlock().getOutputPort().getIndex().get(outKey);
+        boolean isAct = PortHelper.isActivatorOutput(outField);
+
         previewCurve = new CubicCurve();
-        previewCurve.getStyleClass().add("preview-curve");
+        previewCurve.getStyleClass().add(isAct ? "activator-preview-curve" : "preview-curve");
         previewCurve.setFill(Color.TRANSPARENT);
         previewCurve.setMouseTransparent(true);
         wiresLayer.getChildren().add(previewCurve);
@@ -152,8 +267,8 @@ public class WorkflowCanvas extends Pane implements BlockNodeView.InteractionLis
         if (previewCurve == null || dragFromPin == null) {
             return;
         }
-        Point2D start = sceneToLocal(dragFromPin.localToScene(0, 0));
-        Point2D end = sceneToLocal(sceneX, sceneY);
+        Point2D start = worldGroup.sceneToLocal(dragFromPin.localToScene(0, 0));
+        Point2D end = worldGroup.sceneToLocal(sceneX, sceneY);
         ConnectionCurveView.applySmoothBezier(previewCurve, start.getX(), start.getY(), end.getX(), end.getY());
     }
 
@@ -164,37 +279,61 @@ public class WorkflowCanvas extends Pane implements BlockNodeView.InteractionLis
             previewCurve = null;
         }
 
-        Point2D dropPoint = sceneToLocal(sceneX, sceneY);
-        BlockNodeView targetView = null;
-        String targetInKey = null;
+        if (dragFromView != null && dragOutKey != null) {
+            Field<?> outField = dragFromView.getModel().getBlock().getOutputPort().getIndex().get(dragOutKey);
+            boolean activatorOutput = PortHelper.isActivatorOutput(outField);
 
-        // Cerca il pin di input più vicino entro PIN_SNAP_RADIUS
-        for (BlockNodeView candidate : nodeViews.values()) {
-            for (Map.Entry<String, Circle> pinEntry : candidate.getInputPins().entrySet()) {
-                Point2D pinCenter = sceneToLocal(pinEntry.getValue().localToScene(0, 0));
-                if (pinCenter.distance(dropPoint) <= PIN_SNAP_RADIUS) {
-                    targetView = candidate;
-                    targetInKey = pinEntry.getKey();
-                    break;
+            Point2D dropInWorld = worldGroup.sceneToLocal(sceneX, sceneY);
+            BlockNodeView targetView = null;
+            String targetInKey = null;
+
+            // 1. Cerca il pin di input (o '▶ attiva') più vicino entro PIN_SNAP_RADIUS
+            double bestDistance = PIN_SNAP_RADIUS;
+            for (BlockNodeView candidate : nodeViews.values()) {
+                for (Map.Entry<String, Circle> pinEntry : candidate.getInputPins().entrySet()) {
+                    Point2D pinCenter = worldGroup.sceneToLocal(pinEntry.getValue().localToScene(0, 0));
+                    double dist = pinCenter.distance(dropInWorld);
+                    if (dist <= bestDistance) {
+                        bestDistance = dist;
+                        targetView = candidate;
+                        targetInKey = pinEntry.getKey();
+                    }
                 }
             }
-            if (targetView != null) {
-                break;
-            }
-        }
 
-        if (targetView != null && dragFromView != null) {
-            try {
-                graph.connect(dragFromView.getModel(), dragOutKey, targetView.getModel(), targetInKey);
-                rebuildWires();
-                onGraphMutated.run();
-            } catch (IllegalArgumentException ex) {
-                // RF-02: alert a schermo senza mandare in crash l'app
-                Alert alert = new Alert(Alert.AlertType.WARNING);
-                alert.setTitle("Collegamento non valido");
-                alert.setHeaderText("Impossibile collegare le due porte");
-                alert.setContentText(ex.getMessage());
-                alert.showAndWait();
+            // 2. Se si trascina un attivatore e si rilascia direttamente sulla card/header di un blocco,
+            //    aggancia automaticamente l'ingresso '▶ attiva' di quel blocco
+            if (targetView == null && activatorOutput) {
+                for (BlockNodeView candidate : nodeViews.values()) {
+                    if (!candidate.equals(dragFromView)
+                            && candidate.getBoundsInParent().contains(dropInWorld)) {
+                        targetView = candidate;
+                        targetInKey = EditorConnection.ACTIVATOR_IN_KEY;
+                        break;
+                    }
+                }
+            }
+
+            if (targetView != null) {
+                try {
+                    if (EditorConnection.ACTIVATOR_IN_KEY.equals(targetInKey)) {
+                        if (!activatorOutput) {
+                            throw new IllegalArgumentException(
+                                    "Solo le uscite di attivazione (es. start, then, else) possono attivare un blocco.");
+                        }
+                        graph.connectActivator(dragFromView.getModel(), dragOutKey, targetView.getModel());
+                    } else {
+                        graph.connect(dragFromView.getModel(), dragOutKey, targetView.getModel(), targetInKey);
+                    }
+                    rebuildWires();
+                    onGraphMutated.run();
+                } catch (IllegalArgumentException ex) {
+                    Alert alert = new Alert(Alert.AlertType.WARNING);
+                    alert.setTitle("Collegamento non valido");
+                    alert.setHeaderText("Impossibile collegare le due porte");
+                    alert.setContentText(ex.getMessage());
+                    alert.showAndWait();
+                }
             }
         }
 

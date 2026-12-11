@@ -6,20 +6,38 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 import it.unibg.baton.core.block.Block;
+import it.unibg.baton.core.block.BlockFactory;
+import it.unibg.baton.core.block.ConditionBlock;
 import it.unibg.baton.core.block.FileWriterBlock;
 import it.unibg.baton.core.block.OperationalBlock;
+import it.unibg.baton.core.block.ParserBlock;
+import it.unibg.baton.core.block.StringManipulationBlock;
+import it.unibg.baton.core.block.TriggerBlock;
 
 public class BlockRegistry {
 
     public record BlockEntry(String displayName, String category, Supplier<Block> factory) {}
 
     private final Map<String, BlockEntry> entries = new LinkedHashMap<>();
+    private final it.unibg.baton.core.block.BlockRegistry coreRegistry =
+            new it.unibg.baton.core.block.BlockRegistry();
 
     public BlockRegistry() {
-        register("Calcolo Matematico", "Elaborazione", OperationalBlock::new);
-        register("Scrivi su File", "I/O", FileWriterBlock::new);
-        // Aggiungi qui gli altri blocchi man mano che vengono pronti su main:
-        // register("Trasforma Testo", "Elaborazione", TextTransformationBlock::new);
+        register(TriggerBlock.class, "Avvio Manuale (Trigger)", "Controllo", TriggerBlock::new);
+        register(ConditionBlock.class, "Condizione (If / Else)", "Controllo", ConditionBlock::new);
+        register(OperationalBlock.class, "Calcolo Matematico", "Elaborazione", OperationalBlock::new);
+        register(StringManipulationBlock.class, "Manipolazione Testo", "Elaborazione", StringManipulationBlock::new);
+        register(ParserBlock.class, "Parser Dati", "Elaborazione", ParserBlock::new);
+        register(FileWriterBlock.class, "Scrivi su File", "I/O", FileWriterBlock::new);
+    }
+
+    public <T extends Block> void register(
+            Class<T> blockClass,
+            String displayName,
+            String category,
+            Supplier<T> factory) {
+        coreRegistry.register(blockClass, factory);
+        entries.put(displayName, new BlockEntry(displayName, category, factory::get));
     }
 
     public void register(String displayName, String category, Supplier<Block> factory) {
@@ -36,5 +54,10 @@ public class BlockRegistry {
             throw new IllegalArgumentException("Blocco sconosciuto: " + displayName);
         }
         return entry.factory().get();
+    }
+
+    /** Restituisce la BlockFactory di baton-core allineata con tutti i blocchi della UI (utile per la persistenza). */
+    public BlockFactory getCoreBlockFactory() {
+        return coreRegistry;
     }
 }

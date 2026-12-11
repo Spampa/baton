@@ -51,7 +51,6 @@ public class FieldFormBuilder {
         VBox row = new VBox(4);
         row.getStyleClass().add("form-field-box");
 
-        // Intestazione campo: nome + * se obbligatorio + badge tipo
         HBox header = new HBox(6);
         header.setAlignment(Pos.CENTER_LEFT);
 
@@ -72,7 +71,6 @@ public class FieldFormBuilder {
             row.getChildren().add(desc);
         }
 
-        // Se il campo riceve dati da un altro blocco, mostra il collegamento invece del campo editabile
         Optional<EditorConnection> incoming = graph.findIncomingConnection(editorNode, fullKey);
         if (incoming.isPresent()) {
             EditorConnection conn = incoming.get();
@@ -96,7 +94,6 @@ public class FieldFormBuilder {
             return row;
         }
 
-        // Altrimenti genera il controllo JavaFX adatto al tipo del Field (Java 21 sealed switch)
         Node control = switch (field) {
             case TextField tf    -> createTextControl(editorNode, tf, fullKey);
             case NumericField nf -> createNumericControl(editorNode, nf, fullKey);
@@ -136,7 +133,6 @@ public class FieldFormBuilder {
                 node.setConstant(fullKey, parsed);
                 tf.setStyle("");
             } catch (NumberFormatException ex) {
-                // Salva comunque la stringa grezza così la validazione core segnalerà l'errore esatto
                 node.setConstant(fullKey, newV.trim());
                 tf.setStyle("-fx-border-color: #ef4444;");
             }
@@ -178,7 +174,6 @@ public class FieldFormBuilder {
         nestedContainer.setPadding(new Insets(0, 0, 0, 12));
         nestedContainer.getStyleClass().add("nested-fields-box");
 
-        // Ripristina l'opzione selezionata (o seleziona la prima se obbligatoria)
         Object current = node.getConstant(fullKey);
         Option selected = field.getOptions().stream()
                 .filter(o -> o.name().equals(current))
@@ -192,7 +187,10 @@ public class FieldFormBuilder {
         }
 
         combo.valueProperty().addListener((obs, oldOpt, newOpt) -> {
-            node.removeConstantsWithPrefix(fullKey + ".");
+            String prefix = fullKey + ".";
+            node.removeConstantsWithPrefix(prefix);
+            graph.removeIncomingConnectionsWithPrefix(node, prefix);
+
             if (newOpt != null) {
                 node.setConstant(fullKey, newOpt.name());
                 combo.setTooltip(new Tooltip(newOpt.description()));
@@ -201,6 +199,7 @@ public class FieldFormBuilder {
                 node.removeConstant(fullKey);
                 nestedContainer.getChildren().clear();
             }
+            onGraphChanged.run();
         });
 
         wrapper.getChildren().addAll(combo, nestedContainer);
@@ -210,7 +209,7 @@ public class FieldFormBuilder {
     private void renderNestedFields(EditorNode node, String parentKey, Option opt, VBox target) {
         target.getChildren().clear();
         if (!opt.fields().isEmpty()) {
-            target.getChildren().add(buildForm(node, opt.fields(), parentKey));
+            target.getChildren().add(buildForm(node, opt.fields(), parentKey + "." + opt.name()));
         }
     }
 }

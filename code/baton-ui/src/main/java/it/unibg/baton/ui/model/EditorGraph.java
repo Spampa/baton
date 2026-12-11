@@ -23,10 +23,19 @@ public class EditorGraph {
         nodes.add(node);
         return node;
     }
+    
+    public EditorNode addNodeWithId(int id, Block block, double x, double y) {
+        EditorNode node = new EditorNode(id, block, x, y);
+        nodes.add(node);
+        if (id >= nextId) {
+            nextId = id + 1;
+        }
+        return node;
+    }
 
     public void removeNode(EditorNode node) {
         nodes.remove(node);
-        connections.removeIf(c -> c.fromNode().equals(node) || c.toNode().equals(node));
+        connections.removeIf(c -> c.involves(node));
     }
 
     public EditorConnection connect(EditorNode from, String outKey, EditorNode to, String inKey) {
@@ -60,14 +69,48 @@ public class EditorGraph {
         return conn;
     }
 
+    public EditorConnection connectActivator(EditorNode from, String outKey, EditorNode to) {
+        if (from.equals(to)) {
+            throw new IllegalArgumentException("Non puoi attivare un blocco con se stesso.");
+        }
+        if (!from.getBlock().output(outKey)) {
+            throw new IllegalArgumentException("Uscita di attivazione non valida: " + outKey);
+        }
+        if (wouldCreateCycle(from, to)) {
+            throw new IllegalArgumentException(
+                    "Questo collegamento di attivazione creerebbe un ciclo tra i blocchi.");
+        }
+
+        // Il motore consente un solo arco di attivazione dalla stessa sorgente verso lo stesso nodo
+        connections.removeIf(c -> c.isActivator()
+                && c.fromNode().equals(from)
+                && c.toNode().equals(to));
+
+        EditorConnection conn = EditorConnection.activator(from, outKey, to);
+        connections.add(conn);
+        return conn;
+    }
+
     public void disconnect(EditorConnection connection) {
         connections.remove(connection);
+    }
+
+    public void removeIncomingConnectionsWithPrefix(EditorNode node, String prefix) {
+        connections.removeIf(c -> c.isData()
+                && c.toNode().equals(node)
+                && c.inKey().startsWith(prefix));
     }
 
     public Optional<EditorConnection> findIncomingConnection(EditorNode node, String inKey) {
         return connections.stream()
                 .filter(c -> c.targets(node, inKey))
                 .findFirst();
+    }
+
+    public List<EditorConnection> findIncomingActivators(EditorNode node) {
+        return connections.stream()
+                .filter(c -> c.activates(node))
+                .toList();
     }
 
     public void clear() {
@@ -85,7 +128,7 @@ public class EditorGraph {
     }
 
     private boolean wouldCreateCycle(EditorNode from, EditorNode to) {
-        // Se da 'to' si raggiunge già 'from', aggiungere from -> to crea un ciclo
+        // Attraversa sia connessioni dati sia attivatori, perché entrambi sono dipendenze nel motore
         Set<EditorNode> visited = new HashSet<>();
         Queue<EditorNode> queue = new ArrayDeque<>();
         queue.add(to);

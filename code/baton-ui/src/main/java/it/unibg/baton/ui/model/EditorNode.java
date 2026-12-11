@@ -15,7 +15,7 @@ import javafx.beans.property.StringProperty;
 public class EditorNode {
 
     public enum Status {
-        IDLE, RUNNING, SUCCESS, ERROR
+        IDLE, RUNNING, SUCCESS, SKIPPED, ERROR
     }
 
     private final int id;
@@ -116,7 +116,7 @@ public class EditorNode {
     public void setLastError(String lastError) {
         this.lastError = lastError;
     }
-    
+
     public String getCustomTitle() {
         return customTitle.get();
     }
