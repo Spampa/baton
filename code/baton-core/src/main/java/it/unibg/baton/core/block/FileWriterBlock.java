@@ -12,9 +12,17 @@ import it.unibg.baton.core.field.TextField;
 
 public class FileWriterBlock extends Block {
 
-    private static final TextField filePathField = new TextField("filePath", "Directory path where the file will be written", true);
-    private static final TextField fileNameField = new TextField("fileName", "Name of the file to write", true);
-    private static final TextField contentField = new TextField("ContentToWrite", "Content to write to the file", true);
+    private static final String FILE_PATH = "filePath";
+    private static final String FILE_NAME = "fileName";
+    private static final String CONTENT_TO_WRITE = "ContentToWrite";
+    private static final String DEFAULT_FILE_NAME = "output.txt";
+
+    private static final TextField filePathField =
+            new TextField(FILE_PATH, "Directory path where the file will be written", true);
+    private static final TextField fileNameField =
+            new TextField(FILE_NAME, "Name of the file to write", true);
+    private static final TextField contentField =
+            new TextField(CONTENT_TO_WRITE, "Content to write to the file", true);
 
     private final Path fallbackDir;
 
@@ -37,9 +45,9 @@ public class FileWriterBlock extends Block {
 
     @Override
     protected Map<String, Object> exec(Input in) {
-        String filePathStr = in.getText("filePath");
-        String fileNameStr = in.getText("fileName");
-        String content = in.getText("ContentToWrite");
+        String filePathStr = in.getText(FILE_PATH);
+        String fileNameStr = in.getText(FILE_NAME);
+        String content = in.getText(CONTENT_TO_WRITE);
 
         Path path = resolveTargetPath(filePathStr, fileNameStr);
 
@@ -69,24 +77,37 @@ public class FileWriterBlock extends Block {
             }
         }
 
-        return fallbackDir.resolve(sanitizedFileName);
+        Path fallbackPath = fallbackDir.resolve(sanitizedFileName);
+        if (Files.isDirectory(fallbackPath)) {
+            throw new IllegalStateException("Target path is an existing directory: " + fallbackPath);
+        }
+        return fallbackPath;
     }
 
     private String sanitizeFileName(String rawInput) {
         if (rawInput == null || rawInput.isBlank()) {
-            return "output.txt";
+            return DEFAULT_FILE_NAME;
         }
-        // Prende l'ultimo segmento dopo eventuali / o \ per evitare path traversal nel nome file
+
+        // Prende solo l'ultimo segmento dopo eventuali / o \ per evitare path traversal (es. ../file.txt)
         String trimmed = rawInput.trim().replaceAll("[\\\\/]+$", "");
         int lastSep = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
         String candidate = (lastSep >= 0) ? trimmed.substring(lastSep + 1) : trimmed;
 
-        // Ripulisce caratteri non ammessi nei nomi file su Windows e punti finali isolati
-        String sanitized = candidate.replaceAll("[\\\\/:*?\"<>|]", "_")
+        // Ripulisce caratteri di controllo, caratteri non ammessi su Windows/POSIX e punti finali isolati
+        String sanitized = candidate.replaceAll("[\\x00-\\x1F\\\\/:*?\"<>|]", "_")
                                     .replaceAll("\\.+$", "")
                                     .trim();
         if (sanitized.isEmpty()) {
-            return "output.txt";
+            return DEFAULT_FILE_NAME;
+        }
+
+        // Evita nomi riservati su Windows (CON, PRN, AUX, NUL, COM1-9, LPT1-9)
+        String baseName = sanitized.contains(".")
+                ? sanitized.substring(0, sanitized.indexOf('.'))
+                : sanitized;
+        if (baseName.matches("(?i)^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$")) {
+            sanitized = "_" + sanitized;
         }
 
         // Aggiunge .txt se manca un'estensione vera (non scambia "3.14" per un'estensione)
