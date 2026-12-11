@@ -163,16 +163,16 @@
 .connection-curve {
     -fx-stroke: #38bdf8;
 }
-.connection-curve:hover {
-    -fx-stroke: #f87171;
-}
 
 .activator-curve {
     -fx-stroke: #f59e0b;
     -fx-stroke-dash-array: 8 5;
 }
-.activator-curve:hover {
+
+.connection-group:hover .connection-curve,
+.connection-group:hover .activator-curve {
     -fx-stroke: #f87171;
+    -fx-stroke-width: 3.5;
 }
 
 .preview-curve {
@@ -188,24 +188,24 @@
 }
 
 .section-title {
-    -fx-text-fill: #94a3b8;
+    -fx-text-fill: #cbd5e1;
     -fx-font-size: 11px;
     -fx-font-weight: bold;
 }
 
 .field-label {
-    -fx-text-fill: #f1f5f9;
+    -fx-text-fill: #f8fafc;
     -fx-font-weight: bold;
     -fx-font-size: 12px;
 }
 
 .field-description, .muted-label {
-    -fx-text-fill: #94a3b8;
+    -fx-text-fill: #cbd5e1;
     -fx-font-size: 11px;
 }
 
 .type-badge {
-    -fx-text-fill: #cbd5e1;
+    -fx-text-fill: #e2e8f0;
     -fx-font-size: 10px;
     -fx-padding: 1 6 1 6;
     -fx-border-radius: 10;
@@ -226,6 +226,11 @@
     -fx-border-radius: 6;
     -fx-background-radius: 6;
     -fx-padding: 6 8 6 8;
+}
+
+.linked-badge .label,
+.activator-linked-badge .label {
+    -fx-text-fill: #f8fafc;
 }
 
 .small-danger-btn {
@@ -261,9 +266,34 @@
     -fx-border-width: 1 0 0 0;
 }
 
-.text-field, .combo-box {
+.status-bar .label {
+    -fx-text-fill: #cbd5e1;
+}
+
+/* Campi input dell'inspector: testo bianco nitido e placeholder chiari */
+.text-field, .text-area {
     -fx-background-color: #0f172a;
+    -fx-text-fill: #ffffff;
+    -fx-prompt-text-fill: #cbd5e1;
+    -fx-border-color: #334155;
+    -fx-border-radius: 5;
+    -fx-background-radius: 5;
+}
+
+.text-area .content {
+    -fx-background-color: #0f172a;
+}
+
+.text-field:focused, .text-area:focused, .combo-box:focused {
+    -fx-border-color: #38bdf8;
+}
+
+.check-box {
     -fx-text-fill: #f8fafc;
+}
+
+.combo-box, .combo-box-base {
+    -fx-background-color: #0f172a;
     -fx-border-color: #334155;
     -fx-border-radius: 5;
     -fx-background-radius: 5;
@@ -302,10 +332,15 @@
     -fx-background-color: #334155;
 }
 
-/* Testo leggibile dentro ComboBox e menu a tendina */
+/* Testo bianco ben leggibile dentro ComboBox e menu a tendina */
+.combo-box > .list-cell,
 .combo-box .list-cell {
-    -fx-text-fill: #f8fafc;
+    -fx-text-fill: #ffffff;
     -fx-background-color: transparent;
+}
+
+.combo-box .arrow {
+    -fx-background-color: #e2e8f0;
 }
 
 .combo-box-popup .list-view {
@@ -314,7 +349,7 @@
 }
 
 .combo-box-popup .list-view .list-cell {
-    -fx-text-fill: #e2e8f0;
+    -fx-text-fill: #f8fafc;
     -fx-background-color: #0f172a;
 }
 

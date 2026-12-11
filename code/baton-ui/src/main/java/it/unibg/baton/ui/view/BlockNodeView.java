@@ -5,13 +5,13 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import it.unibg.baton.core.field.Field;
-import it.unibg.baton.ui.model.EditorConnection;
 import it.unibg.baton.ui.model.EditorNode;
 import it.unibg.baton.ui.model.PortHelper;
 import javafx.geometry.Insets;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
@@ -22,7 +22,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
-import javafx.scene.shape.Rectangle;
 
 public class BlockNodeView extends VBox {
 
@@ -36,6 +35,7 @@ public class BlockNodeView extends VBox {
 
     private final EditorNode model;
     private final InteractionListener listener;
+    private final HBox header = new HBox(8);
     private final Label titleLabel = new Label();
     private final Circle statusDot = new Circle(5);
     private final VBox inputsCol = new VBox(8);
@@ -58,7 +58,6 @@ public class BlockNodeView extends VBox {
         setLayoutY(model.getY());
 
         // Header
-        HBox header = new HBox(8);
         header.getStyleClass().add("block-header");
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(8, 10, 8, 10));
@@ -77,7 +76,7 @@ public class BlockNodeView extends VBox {
 
         header.getChildren().addAll(statusDot, titleLabel, deleteBtn);
 
-        // Corpo con colonna input/attivatore (sinistra) e colonna output (destra)
+        // Corpo con colonna input (sinistra) e colonna output (destra)
         HBox body = new HBox(12);
         body.setPadding(new Insets(10, 8, 10, 8));
 
@@ -138,9 +137,6 @@ public class BlockNodeView extends VBox {
         inputPins.clear();
         outputPins.clear();
 
-        // Pin di attivazione in ingresso (per TriggerBlock, ConditionBlock, ecc.)
-        inputsCol.getChildren().add(createActivatorInputRow());
-
         for (PortHelper.PortEntry entry : PortHelper.activeInputEntries(model)) {
             inputsCol.getChildren().add(createInputPinRow(entry.key(), entry.field()));
         }
@@ -148,22 +144,6 @@ public class BlockNodeView extends VBox {
         for (Field<?> f : PortHelper.topLevelFields(model.getBlock().getOutputPort())) {
             outputsCol.getChildren().add(createOutputPinRow(f));
         }
-    }
-
-    private HBox createActivatorInputRow() {
-        Circle pin = new Circle(6, Color.web(PortHelper.ACTIVATOR_COLOR_HEX));
-        pin.getStyleClass().addAll("port-pin", "activator-pin");
-        pin.setCursor(Cursor.CROSSHAIR);
-        Tooltip.install(pin, new Tooltip(
-                "Ingresso attivazione: collega qui un'uscita di controllo (es. start, then, else)"));
-        inputPins.put(EditorConnection.ACTIVATOR_IN_KEY, pin);
-
-        Label lbl = new Label("▶ attiva");
-        lbl.getStyleClass().add("activator-port-label");
-
-        HBox row = new HBox(6, pin, lbl);
-        row.setAlignment(Pos.CENTER_LEFT);
-        return row;
     }
 
     private HBox createInputPinRow(String fullKey, Field<?> field) {
@@ -192,7 +172,7 @@ public class BlockNodeView extends VBox {
         pin.setCursor(Cursor.CROSSHAIR);
 
         String hint = activator
-                ? "Uscita attivazione: trascina su '▶ attiva' di un blocco"
+                ? "Uscita attivazione: trascina su un blocco per attivarlo"
                 : "Trascina per collegare: " + field.getName() + " (" + PortHelper.typeLabel(field) + ")";
         Tooltip.install(pin, new Tooltip(hint));
         outputPins.put(field.getName(), pin);
@@ -216,6 +196,14 @@ public class BlockNodeView extends VBox {
         HBox row = new HBox(6, lbl, pin);
         row.setAlignment(Pos.CENTER_RIGHT);
         return row;
+    }
+
+    /**
+     * Punto di aggancio per i cavi attivatore: bordo sinistro all'altezza centrale dell'header.
+     */
+    public Point2D getActivatorAnchorIn(Node coordinateSpace) {
+        double anchorY = header.getHeight() > 0 ? header.getHeight() / 2.0 : 18.0;
+        return coordinateSpace.sceneToLocal(localToScene(0, anchorY));
     }
 
     public void setSelected(boolean selected) {

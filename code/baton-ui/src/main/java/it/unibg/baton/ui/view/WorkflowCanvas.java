@@ -1,6 +1,7 @@
 package it.unibg.baton.ui.view;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
@@ -9,8 +10,10 @@ import it.unibg.baton.ui.model.EditorConnection;
 import it.unibg.baton.ui.model.EditorGraph;
 import it.unibg.baton.ui.model.EditorNode;
 import it.unibg.baton.ui.model.PortHelper;
+import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Group;
+import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
@@ -24,6 +27,7 @@ import javafx.scene.transform.Scale;
 public class WorkflowCanvas extends Pane implements BlockNodeView.InteractionListener {
 
     private static final double PIN_SNAP_RADIUS = 18.0;
+    private static final double BLOCK_DROP_MARGIN = 6.0;
     private static final double MIN_ZOOM = 0.45;
     private static final double MAX_ZOOM = 1.85;
 
@@ -180,7 +184,7 @@ public class WorkflowCanvas extends Pane implements BlockNodeView.InteractionLis
         resetViewport();
         selectNode(null);
     }
-    
+
     public void loadFromGraph() {
         nodeViews.clear();
         curveViews.clear();
@@ -282,63 +286,68 @@ public class WorkflowCanvas extends Pane implements BlockNodeView.InteractionLis
         if (dragFromView != null && dragOutKey != null) {
             Field<?> outField = dragFromView.getModel().getBlock().getOutputPort().getIndex().get(dragOutKey);
             boolean activatorOutput = PortHelper.isActivatorOutput(outField);
-
             Point2D dropInWorld = worldGroup.sceneToLocal(sceneX, sceneY);
-            BlockNodeView targetView = null;
-            String targetInKey = null;
 
-            // 1. Cerca il pin di input (o '▶ attiva') più vicino entro PIN_SNAP_RADIUS
-            double bestDistance = PIN_SNAP_RADIUS;
-            for (BlockNodeView candidate : nodeViews.values()) {
-                for (Map.Entry<String, Circle> pinEntry : candidate.getInputPins().entrySet()) {
-                    Point2D pinCenter = worldGroup.sceneToLocal(pinEntry.getValue().localToScene(0, 0));
-                    double dist = pinCenter.distance(dropInWorld);
-                    if (dist <= bestDistance) {
-                        bestDistance = dist;
-                        targetView = candidate;
-                        targetInKey = pinEntry.getKey();
-                    }
-                }
-            }
-
-            // 2. Se si trascina un attivatore e si rilascia direttamente sulla card/header di un blocco,
-            //    aggancia automaticamente l'ingresso '▶ attiva' di quel blocco
-            if (targetView == null && activatorOutput) {
-                for (BlockNodeView candidate : nodeViews.values()) {
-                    if (!candidate.equals(dragFromView)
-                            && candidate.getBoundsInParent().contains(dropInWorld)) {
-                        targetView = candidate;
-                        targetInKey = EditorConnection.ACTIVATOR_IN_KEY;
-                        break;
-                    }
-                }
-            }
-
-            if (targetView != null) {
-                try {
-                    if (EditorConnection.ACTIVATOR_IN_KEY.equals(targetInKey)) {
-                        if (!activatorOutput) {
-                            throw new IllegalArgumentException(
-                                    "Solo le uscite di attivazione (es. start, then, else) possono attivare un blocco.");
-                        }
+            try {
+                if (activatorOutput) {
+                    // Gli attivatori si collegano direttamente al blocco target (Issue #47)
+                    BlockNodeView targetView = findBlockAt(dropInWorld, dragFromView);
+                    if (targetView != null) {
                         graph.connectActivator(dragFromView.getModel(), dragOutKey, targetView.getModel());
-                    } else {
-                        graph.connect(dragFromView.getModel(), dragOutKey, targetView.getModel(), targetInKey);
+                        rebuildWires();
+                        onGraphMutated.run();
                     }
-                    rebuildWires();
-                    onGraphMutated.run();
-                } catch (IllegalArgumentException ex) {
-                    Alert alert = new Alert(Alert.AlertType.WARNING);
-                    alert.setTitle("Collegamento non valido");
-                    alert.setHeaderText("Impossibile collegare le due porte");
-                    alert.setContentText(ex.getMessage());
-                    alert.showAndWait();
+                } else {
+                    // Le uscite dati si collegano al pin di input più vicino entro PIN_SNAP_RADIUS
+                    BlockNodeView targetView = null;
+                    String targetInKey = null;
+                    double bestDistance = PIN_SNAP_RADIUS;
+
+                    for (BlockNodeView candidate : nodeViews.values()) {
+                        for (Map.Entry<String, Circle> pinEntry : candidate.getInputPins().entrySet()) {
+                            Point2D pinCenter = worldGroup.sceneToLocal(pinEntry.getValue().localToScene(0, 0));
+                            double dist = pinCenter.distance(dropInWorld);
+                            if (dist <= bestDistance) {
+                                bestDistance = dist;
+                                targetView = candidate;
+                                targetInKey = pinEntry.getKey();
+                            }
+                        }
+                    }
+
+                    if (targetView != null) {
+                        graph.connect(dragFromView.getModel(), dragOutKey, targetView.getModel(), targetInKey);
+                        rebuildWires();
+                        onGraphMutated.run();
+                    }
                 }
+            } catch (IllegalArgumentException ex) {
+                Alert alert = new Alert(Alert.AlertType.WARNING);
+                alert.setTitle("Collegamento non valido");
+                alert.setHeaderText("Impossibile collegare le due porte");
+                alert.setContentText(ex.getMessage());
+                alert.showAndWait();
             }
         }
 
         dragFromView = null;
         dragOutKey = null;
         dragFromPin = null;
+    }
+
+    private BlockNodeView findBlockAt(Point2D worldPoint, BlockNodeView exclude) {
+        List<Node> children = nodesLayer.getChildren();
+        for (int i = children.size() - 1; i >= 0; i--) {
+            if (children.get(i) instanceof BlockNodeView candidate && !candidate.equals(exclude)) {
+                Bounds b = candidate.getBoundsInParent();
+                if (worldPoint.getX() >= b.getMinX() - BLOCK_DROP_MARGIN
+                        && worldPoint.getX() <= b.getMaxX() + BLOCK_DROP_MARGIN
+                        && worldPoint.getY() >= b.getMinY() - BLOCK_DROP_MARGIN
+                        && worldPoint.getY() <= b.getMaxY() + BLOCK_DROP_MARGIN) {
+                    return candidate;
+                }
+            }
+        }
+        return null;
     }
 }
