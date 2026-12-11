@@ -1,5 +1,9 @@
 package it.unibg.baton.ui.view;
 
+import java.util.List;
+import it.unibg.baton.core.field.Option;
+import it.unibg.baton.core.field.SelectField;
+
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -132,6 +136,8 @@ public class BlockNodeView extends VBox {
     }
 
     public final void rebuildPorts() {
+        initRequiredSelectDefaults(PortHelper.topLevelFields(model.getBlock().getInputPort()), "");
+
         inputsCol.getChildren().clear();
         outputsCol.getChildren().clear();
         inputPins.clear();
@@ -143,6 +149,28 @@ public class BlockNodeView extends VBox {
 
         for (Field<?> f : PortHelper.topLevelFields(model.getBlock().getOutputPort())) {
             outputsCol.getChildren().add(createOutputPinRow(f));
+        }
+    }
+
+    private void initRequiredSelectDefaults(List<Field<?>> fields, String keyPrefix) {
+        for (Field<?> field : fields) {
+            if (field instanceof SelectField sf) {
+                String fullKey = keyPrefix.isEmpty() ? sf.getName() : keyPrefix + "." + sf.getName();
+                Object current = model.getConstant(fullKey);
+                Option selected = sf.getOptions().stream()
+                        .filter(o -> o.name().equals(current))
+                        .findFirst()
+                        .orElse(sf.isRequired() && !sf.getOptions().isEmpty() ? sf.getOptions().getFirst() : null);
+
+                if (selected != null) {
+                    if (!selected.name().equals(current)) {
+                        model.setConstant(fullKey, selected.name());
+                    }
+                    if (!selected.fields().isEmpty()) {
+                        initRequiredSelectDefaults(selected.fields(), fullKey + "." + selected.name());
+                    }
+                }
+            }
         }
     }
 
