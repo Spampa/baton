@@ -8,18 +8,35 @@ import java.util.Set;
 
 import it.unibg.baton.core.block.ValidationException;
 
+/**
+ * Esegue una singola volta un insieme di nodi rispettando le loro dipendenze.
+ * <p>
+ * A ogni passata esegue i nodi pronti, cioè quelli le cui sorgenti e i cui attivatori
+ * sono già stati eseguiti o saltati. Un nodo pronto viene saltato invece che eseguito
+ * se una sua sorgente è stata saltata o se un suo attivatore non ha prodotto l'uscita richiesta;
+ * il salto si propaga così lungo il grafo.
+ */
 class ExecutionEnvironment {
 	private final Set<Node> nodes;
 
 	private final Map<Integer, Map<String, Object>> outputs;
 	private final Set<Integer> skipped;
 
+	/**
+	 * @param nodes nodi da eseguire; l'insieme viene copiato
+	 */
 	public ExecutionEnvironment(Set<Node> nodes) {
 		this.nodes = new HashSet<Node>(nodes);
 		this.outputs = new HashMap<Integer, Map<String, Object>>();
 		this.skipped = new HashSet<Integer>();
 	}
 
+	/**
+	 * Esegue o salta tutti i nodi finché non ne rimane nessuno.
+	 *
+	 * @throws ValidationException se gli input o gli output di un blocco non superano la validazione
+	 * @throws IllegalStateException se in una passata nessun nodo è pronto (ciclo o sorgente mancante)
+	 */
 	public void exec() throws ValidationException {
 		while (nodes.size() > 0) {
 			boolean progress = false;
@@ -84,6 +101,9 @@ class ExecutionEnvironment {
 		return in;
 	}
 
+	/**
+	 * @return copia immutabile degli output dei nodi eseguiti, indicizzati per id del nodo
+	 */
 	public Map<Integer, Map<String, Object>> getOutputs() {
 		return Map.copyOf(outputs);
 	}
