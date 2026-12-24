@@ -19,15 +19,19 @@ public class RandomNumberBlock extends Block {
 	private static final String INTEGER_ONLY = "integerOnly";
 	private static final String RESULT = "result";
 
+	static final BigDecimal DEFAULT_MIN = BigDecimal.valueOf(Integer.MIN_VALUE);
+	static final BigDecimal DEFAULT_MAX = BigDecimal.valueOf(Integer.MAX_VALUE);
+	private static final BigDecimal DEFAULT_SPAN = BigDecimal.valueOf(Integer.MAX_VALUE);
+
 	private static final NumericField minField =
-			new NumericField(MIN, "Minimum value (inclusive)", true);
+			new NumericField(MIN, "Optional minimum value (inclusive)", false);
 	private static final NumericField maxField =
-			new NumericField(MAX, "Maximum value (inclusive)", true);
+			new NumericField(MAX, "Optional maximum value (inclusive)", false);
 	private static final BooleanField integerOnlyField =
-			new BooleanField(INTEGER_ONLY, "If true, generates a whole number between min and max", false);
+			new BooleanField(INTEGER_ONLY, "If true, generates a whole number", false);
 
 	private static final NumericField resultField =
-			new NumericField(RESULT, "Generated random number between min and max", true);
+			new NumericField(RESULT, "Generated random number", true);
 
 	private final Random random;
 
@@ -39,7 +43,7 @@ public class RandomNumberBlock extends Block {
 	RandomNumberBlock(Random random) {
 		super(
 				"RandomNumberBlock",
-				"Generates a random numeric value between min and max.",
+				"Generates a random numeric value, optionally constrained by min and/or max bounds.",
 				List.of(minField, maxField, integerOnlyField),
 				List.of(resultField)
 		);
@@ -52,16 +56,39 @@ public class RandomNumberBlock extends Block {
 		BigDecimal max = in.getNumeric(MAX);
 		boolean integerOnly = Boolean.TRUE.equals(in.getBoolean(INTEGER_ONLY));
 
-		if (min.compareTo(max) > 0) {
+		if (min != null && max != null && min.compareTo(max) > 0) {
 			throw new IllegalArgumentException(
 					"min (%s) must be less than or equal to max (%s)".formatted(min, max));
 		}
 
+		BigDecimal effectiveMin = resolveMin(min, max);
+		BigDecimal effectiveMax = resolveMax(min, max);
+
 		BigDecimal result = integerOnly
-				? randomInteger(min, max)
-				: randomDecimal(min, max);
+				? randomInteger(effectiveMin, effectiveMax)
+				: randomDecimal(effectiveMin, effectiveMax);
 
 		return Map.of(RESULT, result);
+	}
+
+	private BigDecimal resolveMin(BigDecimal min, BigDecimal max) {
+		if (min != null) {
+			return min;
+		}
+		if (max != null && max.compareTo(DEFAULT_MIN) <= 0) {
+			return max.subtract(DEFAULT_SPAN);
+		}
+		return DEFAULT_MIN;
+	}
+
+	private BigDecimal resolveMax(BigDecimal min, BigDecimal max) {
+		if (max != null) {
+			return max;
+		}
+		if (min != null && min.compareTo(DEFAULT_MAX) >= 0) {
+			return min.add(DEFAULT_SPAN);
+		}
+		return DEFAULT_MAX;
 	}
 
 	private BigDecimal randomDecimal(BigDecimal min, BigDecimal max) {
