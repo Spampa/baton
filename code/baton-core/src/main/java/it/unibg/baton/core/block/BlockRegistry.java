@@ -28,6 +28,7 @@ public class BlockRegistry implements BlockFactory {
 	public static BlockRegistry withDefaults() {
 		return new BlockRegistry()
 				.register(TriggerBlock.class, TriggerBlock::new)
+				.register(ConditionBlock.class, ConditionBlock::new)
 				.register(FileReaderBlock.class, FileReaderBlock::new)
 				.register(ParserBlock.class, ParserBlock::new)
 				.register(StringManipulationBlock.class, StringManipulationBlock::new)
