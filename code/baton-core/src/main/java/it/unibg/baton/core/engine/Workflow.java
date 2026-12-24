@@ -1,9 +1,12 @@
 package it.unibg.baton.core.engine;
 
+import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Queue;
+import java.util.Set;
 
 import it.unibg.baton.core.block.Block;
 import it.unibg.baton.core.block.ValidationException;
@@ -142,6 +145,62 @@ public class Workflow {
 		ExecutionEnvironment env = new ExecutionEnvironment(new HashSet<Node>(nodes.values()));
 		env.exec();
 		return env.getOutputs();
+	}
+
+	/**
+	 * Esegue solo la parte di workflow che parte dal nodo indicato: il nodo stesso, i nodi
+	 * raggiungibili da esso tramite collegamenti e attivatori, e i nodi a monte
+	 * che forniscono dati a questi.
+	 * <p>
+	 * Il nodo di partenza ignora i propri attivatori; per gli altri nodi vengono ignorati
+	 * solo gli attivatori che non fanno parte dell'esecuzione.
+	 * Il nodo di partenza viene comunque saltato se una sua sorgente dati viene saltata.
+	 *
+	 * @param id id del nodo di partenza
+	 * @return output di ogni nodo eseguito, indicizzati per id del nodo; i nodi saltati
+	 *         o esclusi non compaiono
+	 * @throws ValidationException se gli input o gli output di un blocco non superano la validazione
+	 * @throws NodeNotFoundException se il nodo non esiste
+	 * @throws IllegalStateException se le dipendenze non sono risolvibili (ad esempio un ciclo)
+	 */
+	public Map<Integer, Map<String, Object>> execFromNode(int id) throws ValidationException {
+		Node start = getNode(id);
+		ExecutionEnvironment env = new ExecutionEnvironment(collectFrom(start), start);
+		env.exec();
+		return env.getOutputs();
+	}
+
+	private Set<Node> collectFrom(Node start) {
+		Set<Node> selected = new HashSet<Node>();
+		selected.add(start);
+
+		// forward: nodes that receive data or an activation from a selected node
+		Queue<Node> queue = new ArrayDeque<Node>(selected);
+		while (!queue.isEmpty()) {
+			int current = queue.remove().getId();
+
+			for (Node n : nodes.values()) {
+				Mapper m = n.getMapper();
+				boolean linked = m.getInputs().containsKey(current) || m.getActivators().containsKey(current);
+
+				if (linked && selected.add(n)) {
+					queue.add(n);
+				}
+			}
+		}
+
+		// backward: data sources needed by the selected nodes
+		queue.addAll(selected);
+		while (!queue.isEmpty()) {
+			for (int source : queue.remove().getMapper().getInputs().keySet()) {
+				Node n = getNode(source);
+
+				if (selected.add(n)) {
+					queue.add(n);
+				}
+			}
+		}
+		return selected;
 	}
 
 	/**
