@@ -6,9 +6,13 @@ import it.unibg.baton.ui.controller.PersistenceController;
 import it.unibg.baton.ui.controller.WorkflowController;
 import it.unibg.baton.ui.model.EditorGraph;
 import it.unibg.baton.ui.registry.BlockRegistry;
+import it.unibg.baton.ui.view.AppIcon;
+import it.unibg.baton.ui.view.HomeView;
 import it.unibg.baton.ui.view.MainView;
 import javafx.application.Application;
+import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 
 public class BatonApp extends Application {
@@ -22,7 +26,23 @@ public class BatonApp extends Application {
         WorkflowController controller = new WorkflowController(graph);
         this.persistence = new PersistenceController(registry.getCoreBlockFactory());
 
-        MainView root = new MainView(controller, persistence, registry);
+        // Si parte dalla home: l'editor si raggiunge solo aprendo un flow di un progetto
+        StackPane root = new StackPane();
+        MainView editor = new MainView(controller, persistence, registry);
+        HomeView home = new HomeView(persistence, flow -> {
+            Node previous = root.getChildren().getFirst();
+            root.getChildren().setAll(editor);
+            root.applyCss();
+            root.layout();
+            if (!editor.openFlowChart(flow)) {
+                root.getChildren().setAll(previous);
+            }
+        });
+        editor.setOnHome(() -> {
+            home.showProject(persistence.getCurrentProject());
+            root.getChildren().setAll(home);
+        });
+        root.getChildren().setAll(home);
         Scene scene = new Scene(root, 1280, 800);
 
         URL css = getClass().getResource("/styles/baton.css");
@@ -31,7 +51,13 @@ public class BatonApp extends Application {
         }
 
         primaryStage.setTitle("Baton — Visual Workflow Editor");
+        AppIcon.apply(primaryStage);
         primaryStage.setScene(scene);
+        primaryStage.setOnCloseRequest(e -> {
+            if (root.getChildren().contains(editor) && !editor.confirmLeave()) {
+                e.consume();
+            }
+        });
         primaryStage.show();
     }
 

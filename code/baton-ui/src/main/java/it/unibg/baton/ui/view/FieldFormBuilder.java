@@ -194,7 +194,7 @@ public class FieldFormBuilder {
                 tf.setStyle("");
             } catch (NumberFormatException ex) {
                 node.setConstant(fullKey, newV.trim());
-                tf.setStyle("-fx-border-color: #ef4444;");
+                tf.setStyle("-fx-border-color: #ff6d5a;");
             }
         });
         return tf;

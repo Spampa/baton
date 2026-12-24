@@ -326,6 +326,7 @@ public class WorkflowCanvas extends Pane implements BlockNodeView.InteractionLis
                 alert.setTitle("Collegamento non valido");
                 alert.setHeaderText("Impossibile collegare le due porte");
                 alert.setContentText(ex.getMessage());
+                DialogTheme.apply(alert);
                 alert.showAndWait();
             }
         }

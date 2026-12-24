@@ -1,19 +1,37 @@
+<div align="center">
+
+<img src="code/baton-ui/src/main/resources/icons/baton.svg" alt="Baton icon: a green tile with a relay baton" width="96">
+
 # Baton
 
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)
 ![Maven](https://img.shields.io/badge/Maven-C71A36?logo=apachemaven&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
-![JavaFX](https://img.shields.io/badge/JavaFX-proposed-5382A1?logo=openjdk&logoColor=white)
+![JavaFX](https://img.shields.io/badge/JavaFX-21-5382A1?logo=openjdk&logoColor=white)
 ![JUnit](https://img.shields.io/badge/JUnit-5-25A162?logo=junit5&logoColor=white)
 ![Eclipse](https://img.shields.io/badge/Eclipse-2C2255?logo=eclipseide&logoColor=white)
 ![StarUML](https://img.shields.io/badge/StarUML-UML-4A4A4A)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue)
+
+</div>
 
 Baton is a desktop application for building block-based automations without writing code. Inspired by [n8n](https://n8n.io/) and [Node-RED](https://nodered.org/), it lets you connect blocks visually into a flow chart and run it on your own computer. It is aimed at users with basic computer skills who want to automate repetitive tasks.
 
 Baton is all-in-one: it needs no external server and stores projects in a local embedded database. An internet connection is required only by blocks that call external services.
 
 > **Status:** early development. The features below come from the [requirements specification](docs/03_srs.md) and are not all implemented yet.
+
+## Screenshots
+
+The interface is in Italian.
+
+![Editor with a flow that calculates an order total and branches on its value](docs/images/editor.png)
+
+*The editor after a run: completed blocks have a green dot, and the branch that was not taken is dimmed.*
+
+| Projects | Flow charts in a project |
+| --- | --- |
+| ![Home screen showing projects as folders](docs/images/home.png) | ![Project page with a preview of each flow chart](docs/images/project.png) |
 
 ## How it works
 

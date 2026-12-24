@@ -32,6 +32,7 @@ public class PersistenceController {
 
     private Project currentProject;
     private FlowChart currentFlowChart;
+    private FlowChart savedGraph;
 
     public PersistenceController(BlockFactory blockFactory) {
         this.blockFactory = Objects.requireNonNull(blockFactory, "blockFactory must not be null");
@@ -49,20 +50,19 @@ public class PersistenceController {
         return currentFlowChart;
     }
 
-    public boolean hasActiveFlowChart() {
-        return currentFlowChart != null;
+    /** Segna lo stato attuale del grafo come salvato: le modifiche successive risultano da salvare. */
+    public void markSaved(EditorGraph graph) {
+        savedGraph = toFlowChart(currentFlowChart, graph);
     }
 
-    public String getActiveDisplayName() {
-        if (currentFlowChart == null) {
-            return "Senza titolo (non salvato)";
+    public boolean hasUnsavedChanges(EditorGraph graph) {
+        if (currentFlowChart == null || savedGraph == null) {
+            return false;
         }
-        String projName = currentProject != null ? currentProject.name() : "Progetto";
-        return projName + " / " + currentFlowChart.name();
-    }
-
-    public void detachActiveFlowChart() {
-        this.currentFlowChart = null;
+        FlowChart current = toFlowChart(currentFlowChart, graph);
+        return !current.nodes().equals(savedGraph.nodes())
+                || !current.links().equals(savedGraph.links())
+                || !current.activations().equals(savedGraph.activations());
     }
 
     // --- Progetti ---
@@ -120,10 +120,11 @@ public class PersistenceController {
 
     public FlowChart saveCurrentGraph(EditorGraph graph) {
         if (currentFlowChart == null) {
-            throw new IllegalStateException("Nessun flow chart attivo: usa 'Salva come'.");
+            throw new IllegalStateException("Nessun flow aperto: aprine uno da un progetto.");
         }
         FlowChart updated = toFlowChart(currentFlowChart, graph);
         currentFlowChart = flowChartRepo.save(updated);
+        markSaved(graph);
         currentProject = projectRepo.findById(currentFlowChart.projectId()).orElse(currentProject);
         return currentFlowChart;
     }
@@ -132,6 +133,7 @@ public class PersistenceController {
         FlowChart created = flowChartRepo.create(projectId, flowChartName);
         FlowChart populated = toFlowChart(created, graph);
         currentFlowChart = flowChartRepo.save(populated);
+        markSaved(graph);
         currentProject = projectRepo.findById(projectId).orElse(null);
         return currentFlowChart;
     }

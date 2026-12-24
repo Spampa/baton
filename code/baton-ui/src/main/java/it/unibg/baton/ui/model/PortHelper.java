@@ -3,7 +3,6 @@ package it.unibg.baton.ui.model;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 import it.unibg.baton.core.block.Port;
 import it.unibg.baton.core.field.BooleanField;
@@ -14,7 +13,7 @@ import it.unibg.baton.core.field.TextField;
 
 public final class PortHelper {
 
-    public static final String ACTIVATOR_COLOR_HEX = "#f59e0b";
+    public static final String ACTIVATOR_COLOR_HEX = "#e3a548";
 
     public record PortEntry(String key, Field<?> field, int depth) {}
 
@@ -22,10 +21,7 @@ public final class PortHelper {
     private PortHelper() {}
 
     public static List<Field<?>> topLevelFields(Port port) {
-        return port.getIndex().entrySet().stream()
-                .filter(e -> !e.getKey().contains("."))
-                .<Field<?>>map(Map.Entry::getValue)
-                .toList();
+        return List.copyOf(port.getFields());
     }
 
     /**
@@ -84,11 +80,11 @@ public final class PortHelper {
     }
 
     public static String pinColorHex(Field<?> field) {
-        if (field instanceof NumericField) return "#38bdf8";
-        if (field instanceof TextField)    return "#34d399";
-        if (field instanceof BooleanField) return "#f59e0b";
-        if (field instanceof SelectField)  return "#c084fc";
-        return "#94a3b8";
+        if (field instanceof NumericField) return "#74aef0";
+        if (field instanceof TextField)    return "#5fc7b4";
+        if (field instanceof BooleanField) return "#e3a548";
+        if (field instanceof SelectField)  return "#b99af0";
+        return "#8d919c";
     }
 
     

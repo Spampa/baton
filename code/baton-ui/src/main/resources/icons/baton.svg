@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>Baton</title>
+  <rect width="1024" height="1024" rx="230" fill="#1b7d50"/>
+  <!-- Testimone da staffetta: tubo cavo con una fascia, in diagonale -->
+  <g transform="translate(512 512) rotate(-45) scale(1.18) translate(-512 -512)">
+    <path d="M202 402H822V622H202A52 110 0 0 1 202 402Z" fill="#effaf4"/>
+    <path d="M330 402H450A52 110 0 0 0 450 622H330A52 110 0 0 1 330 402Z" fill="#45c486"/>
+    <ellipse cx="822" cy="512" rx="52" ry="110" fill="#effaf4"/>
+    <ellipse cx="822" cy="512" rx="30" ry="76" fill="#0f4d31"/>
+  </g>
+</svg>

@@ -67,7 +67,7 @@ public class BlockInspectorView extends ScrollPane {
         Block block = currentNode.getBlock();
 
         // Titolo personalizzabile (RF-01)
-        Label sectionInfo = new Label("BLOCCO");
+        Label sectionInfo = new Label("Blocco");
         sectionInfo.getStyleClass().add("section-title");
 
         TextField nameInput = new TextField(currentNode.getCustomTitle());
@@ -85,7 +85,7 @@ public class BlockInspectorView extends ScrollPane {
         // Sezione Attivatori collegati a questo blocco
         List<EditorConnection> activators = graph.findIncomingActivators(currentNode);
         if (!activators.isEmpty()) {
-            Label sectionAct = new Label("ATTIVATORI");
+            Label sectionAct = new Label("Attivatori");
             sectionAct.getStyleClass().add("section-title");
             content.getChildren().add(sectionAct);
 
@@ -113,7 +113,7 @@ public class BlockInspectorView extends ScrollPane {
         }
 
         // Sezione Input
-        Label sectionIn = new Label("INPUT");
+        Label sectionIn = new Label("Input");
         sectionIn.getStyleClass().add("section-title");
         content.getChildren().add(sectionIn);
 
@@ -129,7 +129,7 @@ public class BlockInspectorView extends ScrollPane {
         content.getChildren().add(new Separator());
 
         // Sezione Output
-        Label sectionOut = new Label("OUTPUT");
+        Label sectionOut = new Label("Output");
         sectionOut.getStyleClass().add("section-title");
         content.getChildren().add(sectionOut);
 

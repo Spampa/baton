@@ -41,7 +41,7 @@ public class BlockNodeView extends VBox {
     private final InteractionListener listener;
     private final HBox header = new HBox(8);
     private final Label titleLabel = new Label();
-    private final Circle statusDot = new Circle(5);
+    private final Circle statusDot = new Circle(4);
     private final VBox inputsCol = new VBox(8);
     private final VBox outputsCol = new VBox(8);
 
@@ -57,7 +57,7 @@ public class BlockNodeView extends VBox {
         this.listener = listener;
 
         getStyleClass().add("block-node");
-        setPrefWidth(230);
+        setPrefWidth(255);
         setLayoutX(model.getX());
         setLayoutY(model.getY());
 
@@ -78,11 +78,17 @@ public class BlockNodeView extends VBox {
             listener.onDelete(this);
         });
 
-        header.getChildren().addAll(statusDot, titleLabel, deleteBtn);
+        Region icon = new Region();
+        icon.getStyleClass().addAll("block-icon", "icon-" + model.getBlock().getClass().getSimpleName());
+
+        header.getChildren().addAll(icon, titleLabel, statusDot, deleteBtn);
 
         // Corpo con colonna input (sinistra) e colonna output (destra)
         HBox body = new HBox(12);
-        body.setPadding(new Insets(10, 8, 10, 8));
+        body.setPadding(new Insets(10, 0, 10, 0));
+        // I pin sporgono a cavallo del bordo della card
+        inputsCol.setTranslateX(-7);
+        outputsCol.setTranslateX(7);
 
         inputsCol.setAlignment(Pos.CENTER_LEFT);
         outputsCol.setAlignment(Pos.CENTER_RIGHT);
@@ -245,11 +251,11 @@ public class BlockNodeView extends VBox {
         titleLabel.setText(model.getCustomTitle());
         setOpacity(model.getStatus() == EditorNode.Status.SKIPPED ? 0.65 : 1.0);
         statusDot.setFill(switch (model.getStatus()) {
-            case IDLE    -> Color.web("#94a3b8");
-            case RUNNING -> Color.web("#38bdf8");
-            case SUCCESS -> Color.web("#22c55e");
-            case SKIPPED -> Color.web("#64748b");
-            case ERROR   -> Color.web("#ef4444");
+            case IDLE    -> Color.web("#7d818c");
+            case RUNNING -> Color.web("#74aef0");
+            case SUCCESS -> Color.web("#8fe0b4");
+            case SKIPPED -> Color.web("#5a5d66");
+            case ERROR   -> Color.web("#ff6d5a");
         });
     }
 
