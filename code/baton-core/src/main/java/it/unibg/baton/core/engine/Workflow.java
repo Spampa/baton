@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Queue;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import it.unibg.baton.core.block.Block;
 import it.unibg.baton.core.block.ValidationException;
@@ -168,6 +169,18 @@ public class Workflow {
 		ExecutionEnvironment env = new ExecutionEnvironment(collectFrom(start), start);
 		env.exec();
 		return env.getOutputs();
+	}
+
+	/**
+	 * Indica quali nodi verrebbero coinvolti da {@link #execFromNode(int)}, senza eseguirli.
+	 * Alcuni possono comunque essere saltati durante l'esecuzione.
+	 *
+	 * @param id id del nodo di partenza
+	 * @return id dei nodi coinvolti, compreso quello di partenza
+	 * @throws NodeNotFoundException se il nodo non esiste
+	 */
+	public Set<Integer> getNodesFrom(int id) {
+		return collectFrom(getNode(id)).stream().map(Node::getId).collect(Collectors.toUnmodifiableSet());
 	}
 
 	private Set<Node> collectFrom(Node start) {

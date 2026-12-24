@@ -114,11 +114,14 @@ class WorkflowExecFromNodeTest {
 		wf.connect(inactive, "result", downstream, "number1");
 
 		assertEquals(Set.of(start), wf.execFromNode(start).keySet());
+		// involved nodes include the ones skipped at run time
+		assertEquals(Set.of(start, inactive, downstream), wf.getNodesFrom(start));
 	}
 
 	@Test
 	void unknownNodeThrows() {
 		Workflow wf = new Workflow("unknown-node");
 		assertThrows(NodeNotFoundException.class, () -> wf.execFromNode(42));
+		assertThrows(NodeNotFoundException.class, () -> wf.getNodesFrom(42));
 	}
 }

@@ -9,11 +9,14 @@ import java.util.Objects;
 
 import it.unibg.baton.core.block.Block;
 import it.unibg.baton.core.block.BlockFactory;
+import it.unibg.baton.core.engine.ConnectionException;
+import it.unibg.baton.persistence.AssembledWorkflow;
 import it.unibg.baton.persistence.DatabaseManager;
 import it.unibg.baton.persistence.FlowChartRepository;
 import it.unibg.baton.persistence.PersistenceException;
 import it.unibg.baton.persistence.ProjectExchange;
 import it.unibg.baton.persistence.ProjectRepository;
+import it.unibg.baton.persistence.WorkflowAssembler;
 import it.unibg.baton.persistence.model.Activation;
 import it.unibg.baton.persistence.model.FlowChart;
 import it.unibg.baton.persistence.model.Link;
@@ -29,6 +32,7 @@ public class PersistenceController {
     private final ProjectRepository projectRepo;
     private final FlowChartRepository flowChartRepo;
     private final ProjectExchange projectExchange;
+    private final WorkflowAssembler assembler;
 
     private Project currentProject;
     private FlowChart currentFlowChart;
@@ -36,6 +40,7 @@ public class PersistenceController {
 
     public PersistenceController(BlockFactory blockFactory) {
         this.blockFactory = Objects.requireNonNull(blockFactory, "blockFactory must not be null");
+        this.assembler = new WorkflowAssembler(blockFactory);
         DatabaseManager db = DatabaseManager.getInstance();
         this.projectRepo = new ProjectRepository(db);
         this.flowChartRepo = new FlowChartRepository(db);
@@ -184,6 +189,14 @@ public class PersistenceController {
         currentFlowChart = fc;
         currentProject = projectRepo.findById(fc.projectId()).orElse(null);
         return fc;
+    }
+
+    /** Workflow eseguibile dal grafo così com'è nell'editor, comprese le modifiche non salvate. */
+    public AssembledWorkflow assemble(EditorGraph graph) throws ConnectionException {
+        if (currentFlowChart == null) {
+            throw new IllegalStateException("Nessun flow aperto: aprine uno da un progetto.");
+        }
+        return assembler.assemble(toFlowChart(currentFlowChart, graph));
     }
 
     // --- Export / Import JSON (RF-09) ---
