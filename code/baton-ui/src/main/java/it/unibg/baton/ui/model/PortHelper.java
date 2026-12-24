@@ -2,7 +2,6 @@ package it.unibg.baton.ui.model;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -19,12 +18,6 @@ public final class PortHelper {
 
     public record PortEntry(String key, Field<?> field, int depth) {}
 
-    // Comparatore per ordinare i campi in ordine naturale, considerando il nome e i numeri finali
-    public static final Comparator<Field<?>> NATURAL_FIELD_ORDER = Comparator.comparing(
-            Field::getName,
-            Comparator.comparing(PortHelper::stripTrailingDigits, String.CASE_INSENSITIVE_ORDER)
-                      .thenComparingLong(PortHelper::trailingNumber)
-    );
 
     private PortHelper() {}
 
@@ -32,7 +25,6 @@ public final class PortHelper {
         return port.getIndex().entrySet().stream()
                 .filter(e -> !e.getKey().contains("."))
                 .<Field<?>>map(Map.Entry::getValue)
-                .sorted(NATURAL_FIELD_ORDER)
                 .toList();
     }
 
@@ -99,26 +91,5 @@ public final class PortHelper {
         return "#94a3b8";
     }
 
-    private static String stripTrailingDigits(String name) {
-        int i = name.length();
-        while (i > 0 && Character.isDigit(name.charAt(i - 1))) {
-            i--;
-        }
-        return name.substring(0, i);
-    }
-
-    private static long trailingNumber(String name) {
-        int i = name.length();
-        while (i > 0 && Character.isDigit(name.charAt(i - 1))) {
-            i--;
-        }
-        if (i == name.length()) {
-            return -1L;
-        }
-        try {
-            return Long.parseLong(name.substring(i));
-        } catch (NumberFormatException e) {
-            return -1L;
-        }
-    }
+    
 }
