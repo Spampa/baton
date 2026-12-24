@@ -1,18 +1,14 @@
 package it.unibg.baton.ui.controller;
 
-import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
-import java.util.ArrayDeque;
-import java.util.HashSet;
-import java.util.Queue;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import it.unibg.baton.core.block.TriggerBlock;
 import it.unibg.baton.core.block.ValidationException;
 import it.unibg.baton.core.engine.ConnectionException;
-import it.unibg.baton.core.engine.Workflow;
-import it.unibg.baton.ui.model.EditorConnection;
+import it.unibg.baton.persistence.AssembledWorkflow;
 import it.unibg.baton.ui.model.EditorGraph;
 import it.unibg.baton.ui.model.EditorNode;
 import javafx.concurrent.Task;
@@ -21,12 +17,12 @@ public class WorkflowController {
 
     public record ExecutionResult(boolean success, String message) {}
 
-    private record WorkflowOutput(Map<EditorNode, Map<String, Object>> executedOutputs) {}
-
     private final EditorGraph graph;
+    private final PersistenceController persistence;
 
-    public WorkflowController(EditorGraph graph) {
+    public WorkflowController(EditorGraph graph, PersistenceController persistence) {
         this.graph = graph;
+        this.persistence = persistence;
     }
 
     public EditorGraph getGraph() {
@@ -38,131 +34,53 @@ public class WorkflowController {
                 .anyMatch(node -> node.getBlock() instanceof TriggerBlock);
     }
     
-    public boolean hasConnectedManualTrigger() {
-        return graph.getConnections().stream()
-                .anyMatch(conn -> conn.fromNode().getBlock() instanceof TriggerBlock
-                        && !conn.fromNode().equals(conn.toNode()));
+    /** Trigger manuali collegati ad almeno un blocco: i possibili punti di partenza. */
+    public List<EditorNode> getConnectedTriggers() {
+        return graph.getNodes().stream()
+                .filter(node -> node.getBlock() instanceof TriggerBlock)
+                .filter(node -> graph.getConnections().stream()
+                        .anyMatch(conn -> conn.fromNode().equals(node)))
+                .toList();
     }
 
-    private Set<EditorNode> findExecutableNodes() {
-        Set<EditorNode> executable = new HashSet<>();
-        Queue<EditorNode> forwardQueue = new ArrayDeque<>();
-
-        for (EditorNode node : graph.getNodes()) {
-            if (node.getBlock() instanceof TriggerBlock) {
-                executable.add(node);
-                forwardQueue.add(node);
-            }
-        }
-
-        // 1. Catena in avanti a partire dai Trigger (attivatori e dati)
-        while (!forwardQueue.isEmpty()) {
-            EditorNode current = forwardQueue.poll();
-            for (EditorConnection conn : graph.getConnections()) {
-                if (conn.fromNode().equals(current) && executable.add(conn.toNode())) {
-                    forwardQueue.add(conn.toNode());
-                }
-            }
-        }
-
-        // 2. Dipendenze dati a monte necessarie ai blocchi raggiunti
-        Queue<EditorNode> dataQueue = new ArrayDeque<>(executable);
-        while (!dataQueue.isEmpty()) {
-            EditorNode current = dataQueue.poll();
-            for (EditorConnection conn : graph.getConnections()) {
-                if (!conn.isActivator()
-                        && conn.toNode().equals(current)
-                        && executable.add(conn.fromNode())) {
-                    dataQueue.add(conn.fromNode());
-                }
-            }
-        }
-
-        return executable;
-    }
-
-    public void executeAsync(String workflowName, Consumer<ExecutionResult> onFinished) {
-        if (graph.getNodes().isEmpty()) {
-            onFinished.accept(new ExecutionResult(false, "Il workflow è vuoto: aggiungi almeno un Trigger manuale."));
-            return;
-        }
-
-        if (!hasManualTrigger()) {
-            onFinished.accept(new ExecutionResult(false,
-                    "Senza un Trigger manuale il workflow non può partire."));
-            return;
-        }
-
-        if (!hasConnectedManualTrigger()) {
-            onFinished.accept(new ExecutionResult(false,
-                    "Il Trigger manuale non è collegato ad alcun blocco."));
-            return;
-        }
-
-        Set<EditorNode> executableNodes = findExecutableNodes();
-
+    /** Esegue il workflow a partire dal nodo indicato; quali blocchi coinvolgere lo decide il core. */
+    public void executeAsync(EditorNode start, Consumer<ExecutionResult> onFinished) {
         for (EditorNode n : graph.getNodes()) {
             n.setLastError(null);
             n.setLastOutputs(Map.of());
-            n.setStatus(executableNodes.contains(n)
+            n.setStatus(EditorNode.Status.IDLE);
+        }
+
+        AssembledWorkflow workflow;
+        try {
+            workflow = persistence.assemble(graph);
+        } catch (ConnectionException | RuntimeException ex) {
+            onFinished.accept(new ExecutionResult(false, ex.getMessage()));
+            return;
+        }
+
+        Set<Integer> involvedIds = workflow.getNodesFrom(start.getId());
+        for (EditorNode n : graph.getNodes()) {
+            n.setStatus(involvedIds.contains(n.getId())
                     ? EditorNode.Status.RUNNING
                     : EditorNode.Status.SKIPPED);
         }
 
-        Task<WorkflowOutput> task = new Task<>() {
+        Task<Map<Integer, Map<String, Object>>> task = new Task<>() {
             @Override
-            protected WorkflowOutput call()
-                    throws ConnectionException, ValidationException {
-
-                Workflow workflow = new Workflow(workflowName);
-                Map<EditorNode, Integer> engineNodeIds = new HashMap<>();
-
-                for (EditorNode uiNode : graph.getNodes()) {
-                    if (!executableNodes.contains(uiNode)) {
-                        continue;
-                    }
-                    int nodeId = workflow.addNode(uiNode.getBlock());
-                    engineNodeIds.put(uiNode, nodeId);
-
-                    for (Map.Entry<String, Object> constant : uiNode.getConstants().entrySet()) {
-                        workflow.setConstant(nodeId, constant.getKey(), constant.getValue());
-                    }
-                }
-
-                for (EditorConnection conn : graph.getConnections()) {
-                    Integer outId = engineNodeIds.get(conn.fromNode());
-                    Integer inId = engineNodeIds.get(conn.toNode());
-                    if (outId == null || inId == null) {
-                        continue;
-                    }
-                    if (conn.isActivator()) {
-                        workflow.setActivator(outId, conn.outKey(), inId);
-                    } else {
-                        workflow.connect(outId, conn.outKey(), inId, conn.inKey());
-                    }
-                }
-
-                Map<Integer, Map<String, Object>> rawOutputs = workflow.exec();
-
-                Map<EditorNode, Map<String, Object>> mappedOutputs = new HashMap<>();
-                for (Map.Entry<EditorNode, Integer> entry : engineNodeIds.entrySet()) {
-                    if (rawOutputs.containsKey(entry.getValue())) {
-                        Map<String, Object> out = rawOutputs.get(entry.getValue());
-                        mappedOutputs.put(entry.getKey(), out != null ? out : Map.of());
-                    }
-                }
-                return new WorkflowOutput(mappedOutputs);
+            protected Map<Integer, Map<String, Object>> call() throws ValidationException {
+                return workflow.executeFromNode(start.getId());
             }
         };
 
         task.setOnSucceeded(e -> {
-            Map<EditorNode, Map<String, Object>> outputs = task.getValue().executedOutputs();
+            Map<Integer, Map<String, Object>> outputs = task.getValue();
             int executedCount = 0;
             int skippedCount = 0;
 
             for (EditorNode uiNode : graph.getNodes()) {
-                if (outputs.containsKey(uiNode)) {
-                    uiNode.setLastOutputs(outputs.get(uiNode));
+                if (outputs.containsKey(uiNode.getId())) {
+                    uiNode.setLastOutputs(outputs.get(uiNode.getId()));
                     uiNode.setStatus(EditorNode.Status.SUCCESS);
                     executedCount++;
                 } else {
@@ -185,7 +103,7 @@ public class WorkflowController {
                     : "Errore sconosciuto durante l'esecuzione.";
 
             for (EditorNode uiNode : graph.getNodes()) {
-                if (executableNodes.contains(uiNode)) {
+                if (involvedIds.contains(uiNode.getId())) {
                     uiNode.setStatus(EditorNode.Status.ERROR);
                     uiNode.setLastError(msg);
                 }
@@ -197,6 +115,4 @@ public class WorkflowController {
         runner.setDaemon(true);
         runner.start();
     }
-    
-    
 }

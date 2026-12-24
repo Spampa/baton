@@ -126,6 +126,27 @@ class WorkflowAssemblerTest extends DatabaseTest {
 	}
 
 	@Test
+	void partialRunUsesSavedIds() throws Exception {
+		AssembledWorkflow assembled = assembler.assemble(branches(empty(), 1));
+
+		// the condition is false, but starting from its "then" branch forces it
+		assertEquals(Set.of(20), assembled.getNodesFrom(20));
+		assertEquals(Set.of(20), assembled.executeFromNode(20).keySet());
+
+		// skipped nodes are involved but have no outputs
+		assertEquals(Set.of(10, 20, 30), assembled.getNodesFrom(10));
+		assertEquals(Set.of(10, 30), assembled.executeFromNode(10).keySet());
+	}
+
+	@Test
+	void partialRunFromUnknownNodeIsRejected() throws Exception {
+		AssembledWorkflow assembled = assembler.assemble(branches(empty(), 1));
+
+		assertThrows(IllegalArgumentException.class, () -> assembled.executeFromNode(99));
+		assertThrows(IllegalArgumentException.class, () -> assembled.getNodesFrom(99));
+	}
+
+	@Test
 	void activationsLoadedFromDatabaseAreApplied() throws Exception {
 		Project project = new ProjectRepository(db).create("Demo", null);
 		FlowChartRepository flowCharts = new FlowChartRepository(db);
