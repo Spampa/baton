@@ -191,9 +191,17 @@
     -fx-background-color: #5fc7b4;
     -fx-shape: "M4 4H20V8H18V6H13V18H15V20H9V18H11V6H6V8H4Z";
 }
+.icon-RandomNumberBlock {
+    -fx-background-color: #9fb4f5;
+    -fx-shape: "M5 3H19Q21 3 21 5V19Q21 21 19 21H5Q3 21 3 19V5Q3 3 5 3ZM9.5 7.5A2 2 0 0 0 5.5 7.5A2 2 0 0 0 9.5 7.5ZM14 12A2 2 0 0 0 10 12A2 2 0 0 0 14 12ZM18.5 16.5A2 2 0 0 0 14.5 16.5A2 2 0 0 0 18.5 16.5Z";
+}
 .icon-ParserBlock {
+    -fx-background-color: #6ccbe0;
+    -fx-shape: "M3 6H16V2L22 7.5L16 13V9H3ZM21 15H8V11L2 16.5L8 22V18H21Z";
+}
+.icon-FileReaderBlock {
     -fx-background-color: #b99af0;
-    -fx-shape: "M9.4 16.6L4.8 12L9.4 7.4L8 6L2 12L8 18ZM14.6 16.6L19.2 12L14.6 7.4L16 6L22 12L16 18Z";
+    -fx-shape: "M2 4H9Q11 4 11 6V20Q11 18.5 9 18.5H2ZM22 4H15Q13 4 13 6V20Q13 18.5 15 18.5H22Z";
 }
 .icon-FileWriterBlock {
     -fx-background-color: #e58fa8;

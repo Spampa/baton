@@ -21,6 +21,7 @@ public class ConditionBlock extends Block {
 	//tipo di confronto
 	private static final String NUMERIC = "numeric";
 	private static final String STRING = "string";
+	private static final String EXISTS = "exists";
 
 	//operatori per confronto numerico
 	private static final String EQ = "==";
@@ -42,6 +43,7 @@ public class ConditionBlock extends Block {
 	private static final String FIRST_VALUE = "firstValue";
 	private static final String SECOND_VALUE = "secondValue";
 	private static final String OPERATION = "operation";
+	private static final String VALUE = "value";
 
 	
 	//creo lista di opzioni per confronto numerico e stringhe
@@ -79,14 +81,19 @@ public class ConditionBlock extends Block {
 			new TextField(SECOND_VALUE, "Second string to compare", true),
 			stringOperationField
 	);
+	// facoltativo: se il valore manca il blocco deve comunque essere eseguito ed uscire da else
+	private static final List<Field<?>> existsFields = List.of(
+			new TextField(VALUE, "Value to check, of any type", false)
+	);
 
 	private static final SelectField valueTypeField = new SelectField(
 			"valueType",
-			"Choose whether to compare numbers or strings",
+			"Choose whether to compare numbers, compare strings or check that a value exists",
 			true,
 			List.of(
 					new Option(NUMERIC, "Compare two numbers", numericFields),
-					new Option(STRING, "Compare two strings", stringFields)
+					new Option(STRING, "Compare two strings", stringFields),
+					new Option(EXISTS, "Check that a value exists", existsFields)
 			)
 	);
 
@@ -98,7 +105,7 @@ public class ConditionBlock extends Block {
 	public ConditionBlock() {
 		super(
 				"ConditionBlock",
-				"Compares two numeric or string values using the selected operator.",
+				"Compares two numeric or string values using the selected operator, or checks that a value exists.",
 				List.of(valueTypeField),
 				List.of(thenOutputField, elseOutputField)
 		);
@@ -107,18 +114,21 @@ public class ConditionBlock extends Block {
 	@Override
 	protected Map<String, Object> exec(Input in) {
 		
-		String valueType = in.getText("valueType"); // prendo il tipo di confronto (numerico o stringa)
+		String valueType = in.getText("valueType"); // prendo il tipo di confronto (numerico, stringa o esistenza)
 		String prefix = "valueType." + valueType + ".";
-		String operation = in.getText(prefix + OPERATION); // prendo l'operatore selezionato per il confronto
 		boolean condition; // variabile booleana che indica se la condizione è vera o falsa
 
-		if (NUMERIC.equals(valueType)) { // se il tipo di confronto è numerico, prendo i valori numerici da confrontare
+		if (EXISTS.equals(valueType)) { // nessun operatore: conta solo se il valore è presente
+			condition = in.getText(prefix + VALUE) != null;
+		} else if (NUMERIC.equals(valueType)) { // se il tipo di confronto è numerico, prendo i valori numerici da confrontare
 			BigDecimal first = in.getNumeric(prefix + FIRST_VALUE); 
 			BigDecimal second = in.getNumeric(prefix + SECOND_VALUE);
+			String operation = in.getText(prefix + OPERATION); // prendo l'operatore selezionato per il confronto
 			condition = compareNumbers(first.compareTo(second), operation); // confronto i due valori numerici usando l'operatore selezionato
 		} else {
 			String first = in.getText(prefix + FIRST_VALUE);
 			String second = in.getText(prefix + SECOND_VALUE);
+			String operation = in.getText(prefix + OPERATION);
 			condition = compareStrings(first, second, operation); // confronto i due valori stringa usando l'operatore selezionato
 		}
 

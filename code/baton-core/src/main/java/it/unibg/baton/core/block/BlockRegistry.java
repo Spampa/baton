@@ -29,8 +29,10 @@ public class BlockRegistry implements BlockFactory {
 		return new BlockRegistry()
 				.register(TriggerBlock.class, TriggerBlock::new)
 				.register(FileReaderBlock.class, FileReaderBlock::new)
+				.register(ParserBlock.class, ParserBlock::new)
 				.register(StringManipulationBlock.class, StringManipulationBlock::new)
 				.register(OperationalBlock.class, OperationalBlock::new)
+				.register(RandomNumberBlock.class, RandomNumberBlock::new)
 				.register(FileWriterBlock.class, FileWriterBlock::new);
 	}
 
