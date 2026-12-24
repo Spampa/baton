@@ -18,5 +18,10 @@
       <groupId>it.unibg</groupId>
       <artifactId>baton-persistence</artifactId>
     </dependency>
+    <dependency>
+    <groupId>org.openjfx</groupId>
+    <artifactId>javafx-controls</artifactId>
+    <version>21.0.2</version>
+</dependency>
   </dependencies>
 </project>
