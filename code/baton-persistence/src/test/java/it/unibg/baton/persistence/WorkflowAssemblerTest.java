@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -35,6 +36,31 @@ class WorkflowAssemblerTest extends DatabaseTest {
 								.withConstant("number2", "4")),
 				List.of(new Link(10, "result", 20, "number1")),
 				List.of());
+	}
+
+	/** trigger -> (number > 10) -> ramo then: 2 + 3, ramo else: 2 * 3. */
+	private static FlowChart branches(FlowChart fc, int number) {
+		return fc.withGraph(
+				List.of(
+						new NodeData(5, "TriggerBlock", 0, 0),
+						new NodeData(10, "ConditionBlock", 100, 0)
+								.withConstant("valueType", "numeric")
+								.withConstant("valueType.numeric.firstValue", number)
+								.withConstant("valueType.numeric.operation", ">")
+								.withConstant("valueType.numeric.secondValue", 10),
+						new NodeData(20, "OperationalBlock", 200, 0)
+								.withConstant("operation", "add")
+								.withConstant("number1", 2)
+								.withConstant("number2", 3),
+						new NodeData(30, "OperationalBlock", 200, 100)
+								.withConstant("operation", "multiply")
+								.withConstant("number1", 2)
+								.withConstant("number2", 3)),
+				List.of(),
+				List.of(
+						new Activation(5, "start", 10),
+						new Activation(10, "then", 20),
+						new Activation(10, "else", 30)));
 	}
 
 	private static FlowChart empty() {
@@ -89,12 +115,24 @@ class WorkflowAssemblerTest extends DatabaseTest {
 	}
 
 	@Test
-	void activationsAreNotSupportedYet() {
-		FlowChart fc = empty().withGraph(
-				List.of(new NodeData(0, "TriggerBlock", 0, 0), new NodeData(1, "OperationalBlock", 0, 0)),
-				List.of(),
-				List.of(new Activation(0, "then", 1)));
+	void onlyTheActivatedBranchRuns() throws Exception {
+		Map<Integer, Map<String, Object>> whenTrue = assembler.assemble(branches(empty(), 42)).execute();
+		Map<Integer, Map<String, Object>> whenFalse = assembler.assemble(branches(empty(), 1)).execute();
 
-		assertThrows(UnsupportedOperationException.class, () -> assembler.assemble(fc));
+		assertEquals(Set.of(5, 10, 20), whenTrue.keySet());
+		assertEquals(new BigDecimal("5"), whenTrue.get(20).get("result"));
+		assertEquals(Set.of(5, 10, 30), whenFalse.keySet());
+		assertEquals(new BigDecimal("6"), whenFalse.get(30).get("result"));
+	}
+
+	@Test
+	void activationsLoadedFromDatabaseAreApplied() throws Exception {
+		Project project = new ProjectRepository(db).create("Demo", null);
+		FlowChartRepository flowCharts = new FlowChartRepository(db);
+		long id = flowCharts.save(branches(flowCharts.create(project.id(), "Branches"), 42)).id();
+
+		FlowChart loaded = flowCharts.findById(id).orElseThrow();
+
+		assertEquals(Set.of(5, 10, 20), assembler.assemble(loaded).execute().keySet());
 	}
 }

@@ -284,7 +284,7 @@ erDiagram
 | `node` | Blocchi del flow chart con tipo, dati descrittivi modificati dall'utente (RF-01) e posizione nell'editor (RF-04) |
 | `node_constant` | Parametri costanti inseriti dall'utente (RF-06) |
 | `link` | Collegamenti tra un campo di uscita e un campo di ingresso; la chiave primaria garantisce che ogni ingresso abbia al massimo una sorgente |
-| `activation` | Esecuzione condizionata di un nodo in base all'uscita di un altro, per i rami del blocco condizione (RF-07) |
+| `activation` | Esecuzione condizionata di un nodo in base all'uscita di un altro: avvio dal trigger manuale e rami del blocco condizione (RF-07) |
 
 Scelte principali:
 
