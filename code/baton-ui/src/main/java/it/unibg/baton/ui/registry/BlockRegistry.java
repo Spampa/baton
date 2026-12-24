@@ -8,9 +8,11 @@ import java.util.function.Supplier;
 import it.unibg.baton.core.block.Block;
 import it.unibg.baton.core.block.BlockFactory;
 import it.unibg.baton.core.block.ConditionBlock;
+import it.unibg.baton.core.block.FileReaderBlock;
 import it.unibg.baton.core.block.FileWriterBlock;
 import it.unibg.baton.core.block.OperationalBlock;
 import it.unibg.baton.core.block.ParserBlock;
+import it.unibg.baton.core.block.RandomNumberBlock;
 import it.unibg.baton.core.block.StringManipulationBlock;
 import it.unibg.baton.core.block.TriggerBlock;
 
@@ -26,8 +28,10 @@ public class BlockRegistry {
         register(TriggerBlock.class, "Avvio Manuale (Trigger)", "Controllo", TriggerBlock::new);
         register(ConditionBlock.class, "Condizione (If / Else)", "Controllo", ConditionBlock::new);
         register(OperationalBlock.class, "Calcolo Matematico", "Elaborazione", OperationalBlock::new);
+        register(RandomNumberBlock.class, "Numero Casuale", "Elaborazione", RandomNumberBlock::new);
         register(StringManipulationBlock.class, "Manipolazione Testo", "Elaborazione", StringManipulationBlock::new);
-        register(ParserBlock.class, "Parser Dati", "Elaborazione", ParserBlock::new);
+        register(ParserBlock.class, "Testo in Numero", "Elaborazione", ParserBlock::new);
+        register(FileReaderBlock.class, "Leggi File", "I/O", FileReaderBlock::new);
         register(FileWriterBlock.class, "Scrivi su File", "I/O", FileWriterBlock::new);
     }
 

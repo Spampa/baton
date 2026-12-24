@@ -29,7 +29,8 @@ class BlockRegistryTest {
 		BlockRegistry registry = BlockRegistry.withDefaults();
 
 		assertTrue(registry.getTypes().containsAll(List.of(
-				"TriggerBlock", "ParserBlock", "StringManipulationBlock", "OperationalBlock", "FileWriterBlock")));
+				"TriggerBlock", "FileReaderBlock", "ParserBlock", "StringManipulationBlock",
+				"OperationalBlock", "RandomNumberBlock", "FileWriterBlock")));
 		assertInstanceOf(OperationalBlock.class, registry.create("OperationalBlock"));
 	}
 

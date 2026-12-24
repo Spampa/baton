@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
+import it.unibg.baton.core.block.FileReaderBlock;
 import it.unibg.baton.core.block.FileWriterBlock;
 import it.unibg.baton.core.field.BooleanField;
 import it.unibg.baton.core.field.Field;
@@ -29,6 +30,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
+import javafx.stage.FileChooser;
 import javafx.stage.Window;
 import javafx.util.StringConverter;
 
@@ -117,30 +119,29 @@ public class FieldFormBuilder {
         }
 
         boolean directoryField = isDirectoryField(node, fullKey);
-        tf.setPromptText(directoryField
-                ? "Seleziona cartella..."
-                : (field.isRequired() ? "Inserisci testo..." : "Opzionale..."));
+        boolean fileField = isFileField(node, fullKey);
+        if (directoryField) {
+            tf.setPromptText("Seleziona cartella...");
+        } else if (fileField) {
+            tf.setPromptText("Seleziona file...");
+        } else {
+            tf.setPromptText(field.isRequired() ? "Inserisci testo..." : "Opzionale...");
+        }
         tf.textProperty().addListener((obs, oldV, newV) -> node.setConstant(fullKey, newV));
 
-        if (!directoryField) {
+        if (!directoryField && !fileField) {
             return tf;
         }
 
         Button browseBtn = new Button("Sfoglia...");
         browseBtn.getStyleClass().add("secondary-btn");
         browseBtn.setMinWidth(Region.USE_PREF_SIZE);
-        browseBtn.setTooltip(new Tooltip("Apri esplora risorse per scegliere la cartella"));
+        browseBtn.setTooltip(new Tooltip(
+                "Apri esplora risorse per scegliere " + (directoryField ? "la cartella" : "il file")));
         browseBtn.setOnAction(e -> {
-            DirectoryChooser chooser = new DirectoryChooser();
-            chooser.setTitle("Seleziona cartella di destinazione");
-
-            File initialDir = resolveInitialDirectory(tf.getText());
-            if (initialDir != null) {
-                chooser.setInitialDirectory(initialDir);
-            }
-
             Window owner = browseBtn.getScene() != null ? browseBtn.getScene().getWindow() : null;
-            File selected = chooser.showDialog(owner);
+            File initialDir = resolveInitialDirectory(tf.getText());
+            File selected = directoryField ? chooseDirectory(owner, initialDir) : chooseFile(owner, initialDir);
             if (selected != null) {
                 tf.setText(selected.getAbsolutePath());
             }
@@ -158,11 +159,37 @@ public class FieldFormBuilder {
         return node.getBlock() instanceof FileWriterBlock && "filePath".equals(fullKey);
     }
 
+    private boolean isFileField(EditorNode node, String fullKey) {
+        return node.getBlock() instanceof FileReaderBlock && "path".equals(fullKey);
+    }
+
+    private File chooseDirectory(Window owner, File initialDir) {
+        DirectoryChooser chooser = new DirectoryChooser();
+        chooser.setTitle("Seleziona cartella di destinazione");
+        if (initialDir != null) {
+            chooser.setInitialDirectory(initialDir);
+        }
+        return chooser.showDialog(owner);
+    }
+
+    private File chooseFile(Window owner, File initialDir) {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("Seleziona file da leggere");
+        if (initialDir != null) {
+            chooser.setInitialDirectory(initialDir);
+        }
+        return chooser.showOpenDialog(owner);
+    }
+
     private File resolveInitialDirectory(String currentPath) {
         if (currentPath != null && !currentPath.isBlank()) {
             File candidate = new File(currentPath.trim());
             if (candidate.isDirectory()) {
                 return candidate;
+            }
+            File parent = candidate.getParentFile();
+            if (parent != null && parent.isDirectory()) {
+                return parent;
             }
         }
         String userHome = System.getProperty("user.home");
