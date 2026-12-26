@@ -23,8 +23,8 @@ public class BatonApp extends Application {
     public void start(Stage primaryStage) {
         EditorGraph graph = new EditorGraph();
         BlockRegistry registry = new BlockRegistry();
-        WorkflowController controller = new WorkflowController(graph);
         this.persistence = new PersistenceController(registry.getCoreBlockFactory());
+        WorkflowController controller = new WorkflowController(graph, persistence);
 
         // Si parte dalla home: l'editor si raggiunge solo aprendo un flow di un progetto
         StackPane root = new StackPane();

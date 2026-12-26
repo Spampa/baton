@@ -7,6 +7,7 @@ import java.util.Objects;
 import it.unibg.baton.core.block.BlockFactory;
 import it.unibg.baton.core.engine.ConnectionException;
 import it.unibg.baton.core.engine.Workflow;
+import it.unibg.baton.persistence.model.Activation;
 import it.unibg.baton.persistence.model.FlowChart;
 import it.unibg.baton.persistence.model.Link;
 import it.unibg.baton.persistence.model.NodeData;
@@ -31,13 +32,6 @@ public class WorkflowAssembler {
 	public AssembledWorkflow assemble(FlowChart flowChart) throws ConnectionException {
 		Objects.requireNonNull(flowChart, "flowChart must not be null");
 
-		if (!flowChart.activations().isEmpty()) {
-			// TODO collegare a Workflow.setActivator quando feat/RF-06-engine sarà in main
-			throw new UnsupportedOperationException(
-					"Flow chart '%s' uses activations, not supported by this engine version"
-							.formatted(flowChart.name()));
-		}
-
 		Workflow workflow = new Workflow(flowChart.name());
 		Map<Integer, Integer> engineIds = new LinkedHashMap<>();
 
@@ -53,6 +47,11 @@ public class WorkflowAssembler {
 		for (Link link : flowChart.links()) {
 			workflow.connect(engineIds.get(link.sourceNode()), link.sourceKey(),
 					engineIds.get(link.targetNode()), link.targetKey());
+		}
+
+		for (Activation activation : flowChart.activations()) {
+			workflow.setActivator(engineIds.get(activation.activatorNode()), activation.exitName(),
+					engineIds.get(activation.targetNode()));
 		}
 
 		return new AssembledWorkflow(workflow, engineIds);

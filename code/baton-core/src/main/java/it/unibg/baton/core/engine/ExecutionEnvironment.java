@@ -18,6 +18,7 @@ import it.unibg.baton.core.block.ValidationException;
  */
 class ExecutionEnvironment {
 	private final Set<Node> nodes;
+	private final Map<Integer, Map<Integer, String>> activators; // node id -> activators to honour
 
 	private final Map<Integer, Map<String, Object>> outputs;
 	private final Set<Integer> skipped;
@@ -26,9 +27,31 @@ class ExecutionEnvironment {
 	 * @param nodes nodi da eseguire; l'insieme viene copiato
 	 */
 	public ExecutionEnvironment(Set<Node> nodes) {
+		this(nodes, null);
+	}
+
+	/**
+	 * Prepara un'esecuzione parziale: gli attivatori fuori dall'insieme e quelli
+	 * del nodo di partenza vengono ignorati.
+	 *
+	 * @param nodes nodi da eseguire, comprese le loro sorgenti dati; l'insieme viene copiato
+	 * @param start nodo di partenza, oppure {@code null} per considerare tutti gli attivatori
+	 */
+	public ExecutionEnvironment(Set<Node> nodes, Node start) {
 		this.nodes = new HashSet<Node>(nodes);
+		this.activators = new HashMap<Integer, Map<Integer, String>>();
 		this.outputs = new HashMap<Integer, Map<String, Object>>();
 		this.skipped = new HashSet<Integer>();
+
+		for (Node n : nodes) {
+			activators.put(n.getId(), new HashMap<Integer, String>(n.getMapper().getActivators()));
+		}
+
+		if (start != null) {
+			Set<Integer> ids = Set.copyOf(activators.keySet());
+			activators.values().forEach(a -> a.keySet().retainAll(ids));
+			activators.get(start.getId()).clear();
+		}
 	}
 
 	/**
@@ -69,7 +92,7 @@ class ExecutionEnvironment {
 
 	private boolean isReady(Node n) {
 		return n.getMapper().getInputs().keySet().stream().allMatch(this::isResolved)
-				&& n.getMapper().getActivators().keySet().stream().allMatch(this::isResolved);
+				&& activators.get(n.getId()).keySet().stream().allMatch(this::isResolved);
 	}
 
 	// a node runs only if all its inputs ran and every activator exposes the requested exit
@@ -78,7 +101,7 @@ class ExecutionEnvironment {
 			return false;
 		}
 
-		for (Map.Entry<Integer, String> act : n.getMapper().getActivators().entrySet()) {
+		for (Map.Entry<Integer, String> act : activators.get(n.getId()).entrySet()) {
 			Map<String, Object> produced = outputs.get(act.getKey());
 
 			if (produced == null || !produced.containsKey(act.getValue())) {

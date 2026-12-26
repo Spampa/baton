@@ -1,6 +1,8 @@
 package it.unibg.baton.ui.view;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 import it.unibg.baton.core.block.Block;
 import it.unibg.baton.persistence.model.FlowChart;
@@ -334,7 +336,8 @@ public class MainView extends BorderPane {
             return;
         }
 
-        if (!controller.hasConnectedManualTrigger()) {
+        List<EditorNode> triggers = controller.getConnectedTriggers();
+        if (triggers.isEmpty()) {
             setFeedback("Trigger manuale non collegato", "error");
             showWarning(
                     "Trigger manuale non collegato",
@@ -344,14 +347,19 @@ public class MainView extends BorderPane {
             return;
         }
 
+        Optional<EditorNode> start = triggers.size() == 1
+                ? Optional.of(triggers.get(0))
+                : chooseTrigger(triggers);
+        if (start.isEmpty()) {
+            return;
+        }
+
         runBtn.setDisable(true);
         homeBtn.setDisable(true);
         setFeedback("Esecuzione in corso...", "running");
         canvas.refreshAllNodes();
 
-        String wfName = persistence.getCurrentFlowChart().name();
-
-        controller.executeAsync(wfName, result -> {
+        controller.executeAsync(start.get(), result -> {
             runBtn.setDisable(false);
             homeBtn.setDisable(false);
             canvas.refreshAllNodes();
@@ -364,6 +372,39 @@ public class MainView extends BorderPane {
                 showError("Il workflow si è interrotto", result.message());
             }
         });
+    }
+
+    private Optional<EditorNode> chooseTrigger(List<EditorNode> triggers) {
+        ButtonType run = new ButtonType("Esegui", ButtonBar.ButtonData.OK_DONE);
+
+        Dialog<EditorNode> dlg = new Dialog<>();
+        dlg.setTitle("Esegui workflow");
+        dlg.setHeaderText("Da quale trigger vuoi partire?");
+        dlg.getDialogPane().getButtonTypes().addAll(run, ButtonType.CANCEL);
+
+        ComboBox<EditorNode> triggerCombo = new ComboBox<>();
+        triggerCombo.getItems().addAll(triggers);
+        triggerCombo.setMaxWidth(Double.MAX_VALUE);
+        triggerCombo.setConverter(new StringConverter<>() {
+            @Override public String toString(EditorNode n) { return n == null ? "" : describeTrigger(n); }
+            @Override public EditorNode fromString(String s) { return null; }
+        });
+        triggerCombo.setValue(triggers.get(0));
+        dlg.getDialogPane().setContent(triggerCombo);
+
+        dlg.setResultConverter(btn -> btn == run ? triggerCombo.getValue() : null);
+        DialogTheme.apply(dlg);
+        return dlg.showAndWait();
+    }
+
+    // I trigger hanno spesso lo stesso titolo: li distinguono i blocchi che avviano
+    private String describeTrigger(EditorNode trigger) {
+        String targets = controller.getGraph().getConnections().stream()
+                .filter(conn -> conn.fromNode().equals(trigger))
+                .map(conn -> conn.toNode().getCustomTitle())
+                .distinct()
+                .collect(Collectors.joining(", "));
+        return trigger.getCustomTitle() + " → " + targets;
     }
 
     private void showWarning(String header, String message) {

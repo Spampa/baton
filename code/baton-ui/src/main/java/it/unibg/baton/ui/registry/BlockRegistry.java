@@ -7,45 +7,58 @@ import java.util.function.Supplier;
 
 import it.unibg.baton.core.block.Block;
 import it.unibg.baton.core.block.BlockFactory;
-import it.unibg.baton.core.block.ConditionBlock;
-import it.unibg.baton.core.block.FileReaderBlock;
-import it.unibg.baton.core.block.FileWriterBlock;
-import it.unibg.baton.core.block.OperationalBlock;
-import it.unibg.baton.core.block.ParserBlock;
-import it.unibg.baton.core.block.RandomNumberBlock;
-import it.unibg.baton.core.block.StringManipulationBlock;
-import it.unibg.baton.core.block.TriggerBlock;
 
+/**
+ * Blocchi mostrati nella palette. L'elenco arriva dal registro di baton-core: qui si
+ * aggiungono solo nome visualizzato, categoria e ordine.
+ */
 public class BlockRegistry {
 
     public record BlockEntry(String displayName, String category, Supplier<Block> factory) {}
 
+    private record Label(String displayName, String category) {}
+
+    private static final String DEFAULT_CATEGORY = "Altro";
+
+    /** Tipo del blocco nel core → etichetta. L'ordine è quello della palette. */
+    private static final Map<String, Label> LABELS = new LinkedHashMap<>();
+    static {
+        LABELS.put("TriggerBlock", new Label("Avvio Manuale (Trigger)", "Controllo"));
+        LABELS.put("ConditionBlock", new Label("Condizione (If / Else)", "Controllo"));
+        LABELS.put("OperationalBlock", new Label("Calcolo Matematico", "Elaborazione"));
+        LABELS.put("RandomNumberBlock", new Label("Numero Casuale", "Elaborazione"));
+        LABELS.put("StringManipulationBlock", new Label("Manipolazione Testo", "Elaborazione"));
+        LABELS.put("ParserBlock", new Label("Testo in Numero", "Elaborazione"));
+        LABELS.put("FileReaderBlock", new Label("Leggi File", "I/O"));
+        LABELS.put("FileWriterBlock", new Label("Scrivi su File", "I/O"));
+    }
+
     private final Map<String, BlockEntry> entries = new LinkedHashMap<>();
-    private final it.unibg.baton.core.block.BlockRegistry coreRegistry =
-            new it.unibg.baton.core.block.BlockRegistry();
+    private final it.unibg.baton.core.block.BlockRegistry coreRegistry;
 
     public BlockRegistry() {
-        register(TriggerBlock.class, "Avvio Manuale (Trigger)", "Controllo", TriggerBlock::new);
-        register(ConditionBlock.class, "Condizione (If / Else)", "Controllo", ConditionBlock::new);
-        register(OperationalBlock.class, "Calcolo Matematico", "Elaborazione", OperationalBlock::new);
-        register(RandomNumberBlock.class, "Numero Casuale", "Elaborazione", RandomNumberBlock::new);
-        register(StringManipulationBlock.class, "Manipolazione Testo", "Elaborazione", StringManipulationBlock::new);
-        register(ParserBlock.class, "Testo in Numero", "Elaborazione", ParserBlock::new);
-        register(FileReaderBlock.class, "Leggi File", "I/O", FileReaderBlock::new);
-        register(FileWriterBlock.class, "Scrivi su File", "I/O", FileWriterBlock::new);
+        this(it.unibg.baton.core.block.BlockRegistry.withDefaults());
     }
 
-    public <T extends Block> void register(
-            Class<T> blockClass,
-            String displayName,
-            String category,
-            Supplier<T> factory) {
-        coreRegistry.register(blockClass, factory);
-        entries.put(displayName, new BlockEntry(displayName, category, factory::get));
+    BlockRegistry(it.unibg.baton.core.block.BlockRegistry coreRegistry) {
+        this.coreRegistry = coreRegistry;
+
+        LABELS.forEach((type, label) -> {
+            if (coreRegistry.getTypes().contains(type)) {
+                addEntry(type, label);
+            }
+        });
+        // I blocchi del core senza etichetta compaiono comunque, in fondo e col nome del tipo
+        for (String type : coreRegistry.getTypes()) {
+            if (!LABELS.containsKey(type)) {
+                addEntry(type, new Label(type, DEFAULT_CATEGORY));
+            }
+        }
     }
 
-    public void register(String displayName, String category, Supplier<Block> factory) {
-        entries.put(displayName, new BlockEntry(displayName, category, factory));
+    private void addEntry(String type, Label label) {
+        entries.put(label.displayName(),
+                new BlockEntry(label.displayName(), label.category(), () -> coreRegistry.create(type)));
     }
 
     public Map<String, BlockEntry> getAll() {
@@ -60,7 +73,7 @@ public class BlockRegistry {
         return entry.factory().get();
     }
 
-    /** Restituisce la BlockFactory di baton-core allineata con tutti i blocchi della UI (utile per la persistenza). */
+    /** Restituisce la BlockFactory di baton-core, usata anche dalla persistenza. */
     public BlockFactory getCoreBlockFactory() {
         return coreRegistry;
     }
