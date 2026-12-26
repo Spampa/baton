@@ -1,6 +1,5 @@
 package it.unibg.baton.core.block;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -52,10 +51,9 @@ public class StringManipulationBlock extends Block {
 			true, options
 	);
 	
-	//output: ogni operazione valorizza solo uno dei due campi, quindi sono entrambi opzionali
+	//output 
 	
-	private static final TextField resultField = new TextField("result", "Text result of the operation (not produced by length)", false);
-	private static final NumericField lengthField = new NumericField("length", "Number of characters (produced only by length)", false);
+	private static final TextField resultField = new TextField("result", "Result of the string manipulation operation", true);
 	
 	
 	public StringManipulationBlock() {
@@ -64,7 +62,7 @@ public class StringManipulationBlock extends Block {
 				"This block allows you to perform basic string manipulation operations "
 				+ "(concatenation, substring extraction, and case conversion, occurrence of words or letters, string length) on two string inputs.",
 				List.of(string1, operationField), //input fields
-				List.of(resultField, lengthField)  //output fields
+				List.of(resultField)  //output fields
 		);
 	}
 
@@ -136,7 +134,7 @@ public class StringManipulationBlock extends Block {
 				
 			case LENGTH:
 				
-				return Map.of("length", BigDecimal.valueOf(in.getText("string1").length()));
+				return Map.of("result", String.valueOf(in.getText("string1").length()));
 				
 				
 			default:
