@@ -47,11 +47,17 @@ jobs:
         env:
           TAG: ${{ github.event.release.tag_name || inputs.version }}
         run: |
-          if [[ ! "$TAG" =~ ^v?([1-9][0-9]*(\.[0-9]+){0,2})(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::Invalid version '$TAG': use vMAJOR.MINOR.PATCH with MAJOR >= 1 (required by macOS)"
+          if [[ ! "$TAG" =~ ^v?((0|[1-9][0-9]*)(\.[0-9]+){0,2})(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid version '$TAG': use vMAJOR.MINOR.PATCH"
             exit 1
           fi
-          echo "APP_VERSION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
+          app_version=${BASH_REMATCH[1]}
+          # jpackage rejects major version 0 on macOS: 0.1.0 becomes 1.1.0 in the app
+          # metadata only, the file name keeps the real version
+          if [[ "$RUNNER_OS" == macOS && "$app_version" =~ ^0(\.|$) ]]; then
+            app_version="1${app_version#0}"
+          fi
+          echo "APP_VERSION=$app_version" >> "$GITHUB_ENV"
           echo "FILE_VERSION=${TAG#v}" >> "$GITHUB_ENV"
 
       - name: Build and test
