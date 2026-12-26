@@ -9,6 +9,11 @@
   </parent>
   <artifactId>baton-ui</artifactId>
 
+  <properties>
+    <!-- Le viste JavaFX non hanno test automatici: nessuna soglia di copertura -->
+    <jacoco.line.minimum>0.00</jacoco.line.minimum>
+  </properties>
+
   <dependencies>
     <dependency>
       <groupId>it.unibg</groupId>
@@ -24,4 +29,40 @@
     <version>21.0.2</version>
 </dependency>
   </dependencies>
+
+  <profiles>
+    <!-- Raccoglie in target/app tutti i jar da passare a jpackage: mvn package -Pdist -->
+    <profile>
+      <id>dist</id>
+      <build>
+        <plugins>
+          <plugin>
+            <artifactId>maven-dependency-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>collect-app-jars</id>
+                <phase>package</phase>
+                <goals>
+                  <goal>copy</goal>
+                  <goal>copy-dependencies</goal>
+                </goals>
+                <configuration>
+                  <outputDirectory>${project.build.directory}/app</outputDirectory>
+                  <includeScope>runtime</includeScope>
+                  <artifactItems>
+                    <artifactItem>
+                      <groupId>${project.groupId}</groupId>
+                      <artifactId>${project.artifactId}</artifactId>
+                      <version>${project.version}</version>
+                      <destFileName>baton-ui.jar</destFileName>
+                    </artifactItem>
+                  </artifactItems>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>
