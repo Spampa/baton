@@ -157,6 +157,9 @@ public class BlockInspectorView extends ScrollPane {
                 } else if (currentNode.getStatus() == EditorNode.Status.SKIPPED) {
                     text = "Saltato (ramo non attivato)";
                     styleClass = "muted-label";
+                } else if (currentNode.getStatus() == EditorNode.Status.SUCCESS) {
+                    text = "Nessun valore prodotto";
+                    styleClass = "muted-label";
                 } else {
                     text = "Non ancora eseguito";
                     styleClass = "muted-label";

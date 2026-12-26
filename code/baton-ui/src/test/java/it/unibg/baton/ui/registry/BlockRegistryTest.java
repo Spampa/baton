@@ -34,7 +34,7 @@ class BlockRegistryTest {
     void keepsPaletteOrder() {
         assertEquals(List.of(
                 "Avvio Manuale (Trigger)", "Condizione (If / Else)", "Calcolo Matematico", "Numero Casuale",
-                "Manipolazione Testo", "Testo in Numero", "Leggi File", "Scrivi su File"),
+                "Manipolazione Testo", "Testo in Numero", "Leggi File", "Scrivi su File", "Richiesta HTTP"),
                 List.copyOf(new BlockRegistry().getAll().keySet()));
     }
 

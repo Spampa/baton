@@ -31,6 +31,7 @@ public class BlockRegistry {
         LABELS.put("ParserBlock", new Label("Testo in Numero", "Elaborazione"));
         LABELS.put("FileReaderBlock", new Label("Leggi File", "I/O"));
         LABELS.put("FileWriterBlock", new Label("Scrivi su File", "I/O"));
+        LABELS.put("HttpBlock", new Label("Richiesta HTTP", "I/O"));
     }
 
     private final Map<String, BlockEntry> entries = new LinkedHashMap<>();
