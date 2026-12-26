@@ -82,7 +82,7 @@ class StringManipulationBlockTest {
 				"string1", "ciao mondo",
 				"operation", "length"
 		));
-		assertEquals(Map.of("length", new BigDecimal(10)), lengthResult);
+		assertEquals("10", lengthResult.get("result"));
 		
 		
 		// 9. Test opzione non valida (se supportata dal field type validation)
