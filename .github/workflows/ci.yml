@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: code
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+
+      # verify = compile, test, package, JaCoCo report and coverage check
+      - name: Build, test and check coverage
+        run: mvn -B -ntp verify
+
+      - name: Coverage summary
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: |
+          {
+            echo "### Test coverage"
+            echo "| Module | Lines | Branches |"
+            echo "| --- | ---: | ---: |"
+            for csv in baton-*/target/site/jacoco/jacoco.csv; do
+              [ -f "$csv" ] || continue
+              awk -F, -v module="${csv%%/*}" '
+                NR > 1 { bm += $6; bc += $7; lm += $8; lc += $9 }
+                function pct(c, m) { return c + m ? sprintf("%.1f%%", 100 * c / (c + m)) : "n/a" }
+                END { printf "| %s | %s | %s |\n", module, pct(lc, lm), pct(bc, bm) }
+              ' "$csv"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload test and coverage reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports-${{ matrix.os }}
+          path: |
+            code/*/target/surefire-reports/
+            code/*/target/site/jacoco/
+          if-no-files-found: ignore
+          retention-days: 14

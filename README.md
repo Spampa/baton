@@ -4,6 +4,7 @@
 
 # Baton
 
+[![CI](https://github.com/Spampa/baton/actions/workflows/ci.yml/badge.svg)](https://github.com/Spampa/baton/actions/workflows/ci.yml)
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)
 ![Maven](https://img.shields.io/badge/Maven-C71A36?logo=apachemaven&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
@@ -75,7 +76,19 @@ Features are prioritized with the MoSCoW method.
 
 ## Platforms
 
-Baton targets Windows, macOS and Debian, and requires Java 21.
+Baton targets Windows, macOS and Debian. Installers are attached to each [release](https://github.com/Spampa/baton/releases) and include the Java runtime.
+
+## Development
+
+Requires Java 21 and Maven. From the `code` folder:
+
+```bash
+mvn verify
+```
+
+This builds every module, runs the tests and checks code coverage. JaCoCo reports are written to `<module>/target/site/jacoco/index.html`.
+
+To release, publish a GitHub release with a tag such as `v1.0.0`: the installers are built and attached automatically.
 
 ## Documentation
 
