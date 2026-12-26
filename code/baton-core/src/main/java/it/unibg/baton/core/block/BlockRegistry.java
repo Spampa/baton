@@ -34,7 +34,8 @@ public class BlockRegistry implements BlockFactory {
 				.register(StringManipulationBlock.class, StringManipulationBlock::new)
 				.register(OperationalBlock.class, OperationalBlock::new)
 				.register(RandomNumberBlock.class, RandomNumberBlock::new)
-				.register(FileWriterBlock.class, FileWriterBlock::new);
+				.register(FileWriterBlock.class, FileWriterBlock::new)
+				.register(HttpBlock.class, HttpBlock::new);
 	}
 
 	/**

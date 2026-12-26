@@ -1,5 +1,6 @@
 package it.unibg.baton.core.block;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -21,6 +22,7 @@ public class StringManipulationBlock extends Block {
 	private static final String TO_UPPERCASE = "toUpperCase";
 	private static final String TO_LOWERCASE = "toLowerCase";
 	private static final String OCCURRENCE = "occurrence";
+	private static final String LENGTH = "length";
 	
 	private static final NumericField index1 = new NumericField("index1", "index of the first letter of the substring", true);
 	private static final NumericField index2 = new NumericField("index2", "index of the last letter of the substring", true);
@@ -41,26 +43,28 @@ public class StringManipulationBlock extends Block {
 	private static final Option OPT4 = new Option(TO_LOWERCASE, "Convert all the letter to lower case of the first string, "
 	+ "if there is a second string passed, then every equals string to the string passed is converted to lowercase", string2Fields); //nel caso di toLowerCase se passo una seconda scritta tutte le lettere e parole nella prima che sono identiche alla seconda diventano to lower
 	private static final Option OPT5 = new Option(OCCURRENCE, "Count non-overlapping literal occurrences of the second string in the first string", occurrenceFields);
+	private static final Option OPT6 = new Option(LENGTH, "Count the characters of the first string, spaces included");
 	
 	//list of options to pass to the select field
-	private static final List<Option> options = List.of(OPT1, OPT2, OPT3, OPT4, OPT5);
+	private static final List<Option> options = List.of(OPT1, OPT2, OPT3, OPT4, OPT5, OPT6);
 	
 	private static final SelectField operationField = new SelectField("operation", "Select the operation to perform on the strings", 
 			true, options
 	);
 	
-	//output 
+	//output: ogni operazione valorizza solo uno dei due campi, quindi sono entrambi opzionali
 	
-	private static final TextField resultField = new TextField("result", "Result of the string manipulation operation", true);
+	private static final TextField resultField = new TextField("result", "Text result of the operation (not produced by length)", false);
+	private static final NumericField lengthField = new NumericField("length", "Number of characters (produced only by length)", false);
 	
 	
 	public StringManipulationBlock() {
 		
 		super("StringManipulationBlock", 
 				"This block allows you to perform basic string manipulation operations "
-				+ "(concatenation, substring extraction, and case conversion, occurrence of words or letters) on two string inputs.",
+				+ "(concatenation, substring extraction, and case conversion, occurrence of words or letters, string length) on two string inputs.",
 				List.of(string1, operationField), //input fields
-				List.of(resultField)  //output fields
+				List.of(resultField, lengthField)  //output fields
 		);
 	}
 
@@ -128,6 +132,11 @@ public class StringManipulationBlock extends Block {
 					index += str2.length();
 				}
 				return Map.of("result", String.valueOf(count));
+				
+				
+			case LENGTH:
+				
+				return Map.of("length", BigDecimal.valueOf(in.getText("string1").length()));
 				
 				
 			default:

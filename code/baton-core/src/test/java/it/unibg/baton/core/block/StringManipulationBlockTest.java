@@ -77,7 +77,15 @@ class StringManipulationBlockTest {
 		assertEquals("2", occurrenceResult.get("result"));
 		
 		
-		// 8. Test opzione non valida (se supportata dal field type validation)
+		// 8. Test LENGTH (gli spazi contano)
+		Map<String, Object> lengthResult = block.run(Map.of(
+				"string1", "ciao mondo",
+				"operation", "length"
+		));
+		assertEquals(Map.of("length", new BigDecimal(10)), lengthResult);
+		
+		
+		// 9. Test opzione non valida (se supportata dal field type validation)
 		// Ci aspettiamo che lanci un'eccezione se passiamo un'operazione non prevista
 		assertThrows(Exception.class, () -> {
 			block.run(Map.of(
